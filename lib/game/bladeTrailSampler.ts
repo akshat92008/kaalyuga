@@ -140,24 +140,19 @@ export function projectBakedBladePoseToArena(
     const tipY = rect.drawY + pose.tipV * rect.drawH;
     const dx = tipX - rootX;
     const dy = tipY - rootY;
-    const rawLen = Math.hypot(dx, dy);
-
-    // Ensure non-degenerate blade length even when the Parashu points straight toward camera
-    const safeLen = Math.max(18, rawLen);
-    const angleRad = rawLen > 1 ? Math.atan2(dy, dx) : fallback.slashAngle;
-    const finalTipX = rawLen >= 18 ? tipX : rootX + Math.cos(angleRad) * safeLen;
-    const finalTipY = rawLen >= 18 ? tipY : rootY + Math.sin(angleRad) * safeLen;
+    const bladeLengthPx = Math.hypot(dx, dy);
+    const angleRad = bladeLengthPx > 0.001 ? Math.atan2(dy, dx) : fallback.slashAngle;
 
     return {
       rootX,
       rootY,
-      tipX: finalTipX,
-      tipY: finalTipY,
-      midX: (rootX + finalTipX) * 0.5,
-      midY: (rootY + finalTipY) * 0.5,
+      tipX,
+      tipY,
+      midX: (rootX + tipX) * 0.5,
+      midY: (rootY + tipY) * 0.5,
       depthZ: Number.isFinite(pose.depthZ) ? pose.depthZ : 0.1,
       angleRad,
-      bladeLengthPx: safeLen,
+      bladeLengthPx,
       progress: fallback.progress,
       ageSec: 0,
     };
@@ -223,6 +218,8 @@ export interface SweptBladeRibbonOptions {
   widthBoostPx?: number;
   /** Optional inward pull toward hilt so the ribbon hugs the blade tightly */
   rootInsetPx?: number;
+  /** Lets hot wake peel upward behind a grounded cutting head. */
+  plumeRisePx?: number;
   /** World-to-WebGL Z offset scale for depth separation */
   depthScale?: number;
   /** Filter mode: 'all' | 'back' (depthZ < 0) | 'front' (depthZ >= 0) */
@@ -313,7 +310,7 @@ export function writeSweptBladeRibbonBuffers(
     ry -= dirY * rootInset * widthEnv;
     const widthBehindBlade = widthEnv * Math.min(1, (1 - globalU) * 4);
     tx += dirX * widthBoost * widthBehindBlade;
-    ty += dirY * widthBoost * widthBehindBlade;
+    ty += dirY * widthBoost * widthBehindBlade - (opts.plumeRisePx ?? 0) * widthBehindBlade;
 
     const vBase = i * 2;
     const pOff = vBase * 3;
@@ -345,8 +342,8 @@ export function writeSweptBladeRibbonBuffers(
     const b = i * 2;
     if (filter !== 'all') {
       const segDepth = (outDepths[b] + outDepths[b + 2]) * 0.5;
-      if (filter === 'back' && segDepth >= 0.04) continue;
-      if (filter === 'front' && segDepth < -0.04) continue;
+      if (filter === 'back' && segDepth >= 0) continue;
+      if (filter === 'front' && segDepth < 0) continue;
     }
     outIndices[idxCursor++] = b;
     outIndices[idxCursor++] = b + 1;

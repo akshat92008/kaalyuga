@@ -1,9 +1,11 @@
 const fs = require('node:fs/promises');
 const { chromium } = require('playwright');
+const { captureGameFrame } = require('./captureGameFrame.cjs');
 
 async function main() {
   const directory = 'phase1-captures';
   const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const page = await browser.newPage({
@@ -22,7 +24,7 @@ async function main() {
   const captureFailures = [];
   const press = (key) => page.keyboard.press(key);
   async function capture(name) {
-    await page.screenshot({ path: `${directory}/${name}.png` });
+    await captureGameFrame(page, `${directory}/${name}.png`);
     screenshots.push(name);
   }
   async function ready(stance) {

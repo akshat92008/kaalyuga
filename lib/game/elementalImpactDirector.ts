@@ -27,6 +27,7 @@ export interface HeavyReleaseInput {
   energyOrbs?: number;
   element: HeavyElement;
   blade?: Pick<ArenaBladeSample, 'rootX' | 'rootY' | 'tipX' | 'tipY'>;
+  useBladeFlame?: boolean;
 }
 
 export interface HeavyReleaseProfile {
@@ -99,6 +100,7 @@ export function spawnHeavyElementalRelease(
       fx.spawnAgniCrescent({
         x: pivotX, y: pivotY, angle, radius: clamp(radius * 0.69, 128, 187),
         duration: 0.50, fromBlade: Boolean(blade),
+        bladeStroke: input.useBladeFlame && blade ? blade : undefined,
       });
       break;
     case 'varuna':

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   DUNDUBHI_DIALOGUE,
   FERRY_1_SCRIPT,
@@ -37,6 +37,57 @@ interface NarrativeOverlayProps {
   onOpenShrine: () => void;
   onStartAct1Run: (startChamberIndex?: number) => void;
   onCompleteSlice?: () => void;
+}
+
+function VrikodaraPortrait({ alt, className }: { alt: string; className: string }) {
+  const matteId = useId();
+  return (
+    <>
+      <svg width="0" height="0" aria-hidden="true" className="absolute">
+        <defs>
+          <filter id={matteId} colorInterpolationFilters="sRGB">
+            <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  4 -4 0 1 0" />
+          </filter>
+        </defs>
+      </svg>
+      <span className={`inline-block overflow-hidden bg-[#211216] ${className}`}>
+        <img
+          src={GAME_ASSETS.portraits.vrikodara}
+          alt={alt}
+          className="h-full w-full object-cover object-top"
+          style={{ filter: `url("#${matteId}")` }}
+        />
+      </span>
+    </>
+  );
+}
+
+function VrikodaraDialogue() {
+  const [lineIndex, setLineIndex] = useState(0);
+  const lines = VRIKODARA_DIALOGUE.preFight;
+  const line = lines[lineIndex];
+  return (
+    <div className="space-y-3">
+      <div aria-live="polite" className="flex min-h-24 items-start gap-3 border-l border-[#b96d53] py-2 pl-4 text-sm leading-relaxed text-[#f2e6d0]">
+        {line.speaker.includes('RUDRA') ? (
+          <img src={GAME_ASSETS.portraits.rudra} alt="" className="size-12 shrink-0 object-cover" />
+        ) : (
+          <VrikodaraPortrait alt="" className="size-12 shrink-0" />
+        )}
+        <div>
+          <div className="mb-1 font-display text-[#ffba78]">{line.speaker}</div>
+          <p>{line.text}</p>
+        </div>
+      </div>
+      <div className="flex items-center gap-3 text-xs text-[#d8c6ad]">
+        <button type="button" disabled={lineIndex === 0} onClick={() => setLineIndex(lineIndex - 1)}
+          className="px-2 py-1 hover:text-white disabled:opacity-40">Previous</button>
+        <span aria-label={`Line ${lineIndex + 1} of ${lines.length}`}>{lineIndex + 1} / {lines.length}</span>
+        <button type="button" disabled={lineIndex === lines.length - 1} onClick={() => setLineIndex(lineIndex + 1)}
+          className="px-2 py-1 hover:text-white disabled:opacity-40">Next</button>
+      </div>
+    </div>
+  );
 }
 
 export function NarrativeOverlay({
@@ -309,6 +360,12 @@ export function NarrativeOverlay({
       3: GAME_ASSETS.cutsceneVideos.cosmicManifest,
       4: GAME_ASSETS.cutsceneVideos.cloudsStarry,
     };
+    const openingPosters = {
+      1: GAME_ASSETS.scrolls.scroll2ChildAndMani,
+      2: GAME_ASSETS.scrolls.scroll5FallOfFather,
+      3: GAME_ASSETS.scrolls.scroll5FallOfFather,
+      4: PROLOGUE_SCROLLS[0].artAssetUrl,
+    };
     return (
       <div
         className={`fixed inset-0 z-50 flex flex-col justify-between p-6 md:p-12 overflow-y-auto transition-colors duration-700 ${
@@ -328,6 +385,7 @@ export function NarrativeOverlay({
           loop
           muted
           playsInline
+          poster={openingPosters[openingSceneStep]}
           src={openingSceneVideos[openingSceneStep]}
           className="fixed inset-0 w-full h-full object-cover opacity-30 pointer-events-none"
         />
@@ -1408,7 +1466,7 @@ export function NarrativeOverlay({
           loop
           muted
           playsInline
-          poster={GAME_ASSETS.chambers.vaitaraniGhat}
+          poster={GAME_ASSETS.chambers.vaitaraniAshHub}
           src={GAME_ASSETS.arenaVideos.ashHubRiver}
           className="fixed inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
         />
@@ -1518,6 +1576,7 @@ export function NarrativeOverlay({
           loop
           muted
           playsInline
+          poster={stage === 'ending_sovereign' ? GAME_ASSETS.scrolls.scroll5FallOfFather : PROLOGUE_SCROLLS[0].artAssetUrl}
           src={
             stage === 'ending_sovereign'
               ? GAME_ASSETS.cutsceneVideos.burningFortress

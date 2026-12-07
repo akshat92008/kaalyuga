@@ -432,6 +432,7 @@ const RIBBON_FRAGMENT_SHADER = /* glsl */ `
   uniform float uCrestStyle;
   uniform float uOpenStrike;
   uniform float uLiveBladeTrail;
+  uniform float uAgniBladeWake;
   uniform sampler2D uAtlasTex;
   uniform sampler2D uDivineInkAtlas;
   uniform float uDivineInkEnabled;
@@ -472,12 +473,20 @@ const RIBBON_FRAGMENT_SHADER = /* glsl */ `
       vec2 px = vec2(col * 512.0 + 2.5 + clamp(u, 0.0, 1.0) * 507.0,
         row * 132.0 + 2.5 + (1.0 - clamp(v, 0.0, 1.0)) * 127.0);
       vec4 art = texture2D(uDivineInkAtlas, vec2(px.x / 2048.0, 1.0 - px.y / 396.0));
+      if (uAgniBladeWake > 0.5) {
+        gl_FragColor = paintAgniBladeWake(u, v, art);
+        return;
+      }
       float taper = smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(0.97, 1.0, u));
       // A release reveals along the mesh before dissolving; a live trail is already motion-revealed.
       float reveal = mix(1.0 - smoothstep(0.0, 0.14, u - mix(0.30, 1.12, smoothstep(0.0, 0.22, uLife))), 1.0, live);
       float fade = 1.0 - smoothstep(mix(0.30, 0.0, live), 1.0, uLife);
       float alpha = art.a * taper * reveal * fade * uOpacity;
       gl_FragColor = vec4(art.rgb * alpha, alpha);
+      return;
+    }
+    if (uAgniBladeWake > 0.5) {
+      gl_FragColor = paintAgniBladeWake(u, v, vec4(0.0));
       return;
     }
     if (uOpenStrike > 0.5) {
@@ -1247,6 +1256,7 @@ function createRibbonMaterial(
       uCrestStyle: { value: 0 },
       uOpenStrike: { value: 0 },
       uLiveBladeTrail: { value: 0 },
+      uAgniBladeWake: { value: 0 },
       uDivineInkAtlas: { value: null },
       uDivineInkEnabled: { value: 0 },
       uDivineInkStart: { value: 0 },
@@ -1801,6 +1811,7 @@ export class WebglDemonSlayerVfxOverlay {
       widthBoostPx?: number;
       fadeDuration?: number;
       opacity?: number;
+      agniBladeWake?: boolean;
     }
   ): void {
     if (!this.renderer || this.disposed) return;
@@ -1842,6 +1853,7 @@ export class WebglDemonSlayerVfxOverlay {
     for (const mat of [slot.backMat, slot.frontMat]) {
       mat.uniforms.uOpenStrike.value = 1;
       mat.uniforms.uLiveBladeTrail.value = 1;
+      mat.uniforms.uAgniBladeWake.value = opts.agniBladeWake ? 1 : 0;
       mat.uniforms.uDivineInkAtlas.value = this.divineInkAtlas;
       mat.uniforms.uDivineInkEnabled.value = this.divineInkAtlas &&
         (opts.palette === 'hinokami' || opts.palette === 'sun') ? 1 : 0;
@@ -1933,6 +1945,7 @@ export class WebglDemonSlayerVfxOverlay {
       {
         subdivisions: 4,
         widthBoostPx: slot.widthBoostPx,
+        plumeRisePx: slot.backMat.uniforms.uAgniBladeWake.value ? 64 : 0,
         rootInsetPx: 8,
         depthFilter: 'back',
         maxSpineSamples: slot.maxSpine,
@@ -1952,6 +1965,7 @@ export class WebglDemonSlayerVfxOverlay {
       {
         subdivisions: 4,
         widthBoostPx: slot.widthBoostPx,
+        plumeRisePx: slot.frontMat.uniforms.uAgniBladeWake.value ? 64 : 0,
         rootInsetPx: 8,
         depthFilter: 'front',
         maxSpineSamples: slot.maxSpine,
@@ -2184,9 +2198,23 @@ export class WebglDemonSlayerVfxOverlay {
     duration: number;
     cast?: boolean;
     fromBlade?: boolean;
+    bladeStroke?: { tipX: number; tipY: number };
   }): void {
     const palette = 'hinokami';
-    const reach = THREE.MathUtils.clamp(opts.radius, 128, opts.cast ? 216 : 182);
+    if (opts.bladeStroke) {
+      if (this.divineInkAtlas) this.divineInkReleaseStarts++;
+      const { tipX: x, tipY: y } = opts.bladeStroke;
+      this.spawnElementalParticles({
+        x, y, angle: opts.angle, spread: 0.82, count: 12,
+        speed: 250, kind: 'spark_needle', palette,
+      });
+      this.spawnElementalParticles({
+        x, y, angle: opts.angle, spread: 1.12, count: 5,
+        speed: 100, kind: 'soot_flake', palette,
+      });
+      return;
+    }
+    const reach = THREE.MathUtils.clamp(opts.radius, 128, opts.cast ? 220 : 187);
     this.spawnSlashRibbon({
       ...opts,
       radius: reach * 0.87,

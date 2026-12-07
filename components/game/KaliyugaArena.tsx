@@ -87,7 +87,6 @@ import { Enemy3DRenderer, RegularEnemy3DKind } from '@/lib/game/enemy3dRenderer'
 import {
   resolveChamberAtmosphere,
   resolveSpriteBakeSize,
-  elementalPaletteToBounceHex,
 } from '@/lib/game/artDirection';
 import {
   BASE_CAMERA_ZOOM,
@@ -257,6 +256,7 @@ import {
   createSakugaDirectorState,
   renderChiaroscuroAndFloorBlowouts,
   renderCombatActorBounce,
+  sampleCombatLightIntensity,
   renderCrispVedicWardShield,
   renderDynamicElementalCastShadow,
   renderSakugaCrossBeams,
@@ -1222,6 +1222,11 @@ export default function KaliyugaArena() {
           maximumHealth: sim.player.maxHp,
           transformRemaining: sim.player.transformTimer,
           fps: sim.fps,
+          cachedSpriteBytes: {
+            rudra: rudra3dRef.current?.cachedFrameBytes ?? 0,
+            enemies: enemy3dRef.current?.cachedFrameBytes ?? 0,
+            bosses: boss3dRef.current?.cachedFrameBytes ?? 0,
+          },
           cameraKind: liveCameraRef.current?.kind ?? null,
           cameraElapsedSec: liveCameraRef.current?.elapsedSec ?? null,
           cameraZoom: sim.cameraZoom,
@@ -1373,6 +1378,7 @@ export default function KaliyugaArena() {
           target.y = sim.player.y;
           target.aiState = 'windup';
           target.aiTimer = 0.24;
+          target.immobilizedTimer = 0;
           target.attackKind = 'cone';
         },
         // QA-only story overlay fixture proves a boss camera does not expire
@@ -5037,12 +5043,14 @@ export default function KaliyugaArena() {
     const primaryHeavyPalette: DemonSlayerVfxPalette =
       heavyElement === 'guardian' ? 'blood' : heavyElement === 'varuna' ? 'water' :
       heavyElement === 'vayu' ? 'wind' : heavyElement === 'vajra' ? 'thunder' : 'hinokami';
+    const heavyWeapon = p.weapon;
+    const agniBladeWake = heavyElement === 'agni' && heavyWeapon === 'parashu';
     const heavyStance = p.stance;
     const heavySlashAngle = p.slashAngle;
     const heavyCleaveRadius = heavySpec.cleaveRadiusPx;
     if (heavyElement === 'vajra') {
       webglDemonSlayerVfxRef.current?.spawnVajraCharge(p.x, p.y - 19, heavySlashAngle);
-    } else {
+    } else if (!agniBladeWake || !rudra3dRef.current?.isReady) {
       webglDemonSlayerVfxRef.current?.spawnBladeGlint({
         x: p.x + p.facing * 28 + Math.cos(heavySlashAngle) * 18,
         y: p.y - 46 + Math.sin(heavySlashAngle) * 10,
@@ -5051,7 +5059,6 @@ export default function KaliyugaArena() {
       });
     }
 
-    const heavyWeapon = p.weapon;
     const strike = createActiveStrikeState({
       attackSerial: p.attackSerial, tier: 'heavy', stance: heavyStance,
       element: heavyElement === 'guardian' ? 'agni' : heavyElement,
@@ -5085,9 +5092,10 @@ export default function KaliyugaArena() {
           serial: strike.attackSerial,
           weapon: heavyWeapon,
           kind: 'heavy',
-          emit: (blade) => spawnHeavyElementalRelease(webglDemonSlayerVfxRef.current, {
+          emit: (blade, hasRigPose) => spawnHeavyElementalRelease(webglDemonSlayerVfxRef.current, {
             ...release,
             blade: heavyElement === 'guardian' ? undefined : blade,
+            useBladeFlame: agniBladeWake && hasRigPose,
           }),
         };
         if (isDebugMode) {
@@ -5106,7 +5114,9 @@ export default function KaliyugaArena() {
         if (!webglDemonSlayerVfxRef.current?.available) {
           spawnShockwave(syncImpactX, syncImpactY, heavyRelease.radius * 0.76, impactColor, 0.36);
         }
-        spawnParticles(syncImpactX, syncImpactY - 18, 12 + orbsUsed * 2, impactColor, 280, 4.6, 95);
+        if (!agniBladeWake) {
+          spawnParticles(syncImpactX, syncImpactY - 18, 12 + orbsUsed * 2, impactColor, 280, 4.6, 95);
+        }
         if (heavySpec.styleId === 'sudarshana_vortex') {
           sim.enemies.forEach((e) => {
             if (e.aiState === 'ko') return;
@@ -5151,20 +5161,9 @@ export default function KaliyugaArena() {
         sim.cameraZoom = BASE_CAMERA_ZOOM + 0.06 + orbsUsed * 0.012;
         sim.cameraShakeTrauma = Math.min(1, sim.cameraShakeTrauma + heavySpec.cameraTrauma);
 
-        spawnFloatingText(
-          p.x,
-          p.y - 84,
-          seeThroughRes.calloutTitle || heavySpec.calloutTitle,
-          seeThroughRes.triggeredRiposteBurst
-            ? '#ffd86b'
-            : seeThroughRes.triggeredSeeThrough
-            ? '#f5ebd6'
-            : heavyStance === 'pillar'
-            ? '#ffb833'
-            : '#ffd86b',
-          1.2,
-          heavySpec.calloutSubtitle
-        );
+        if (seeThroughRes.triggeredRiposteBurst || seeThroughRes.triggeredSeeThrough) {
+          spawnFloatingText(p.x, p.y - 84, seeThroughRes.calloutTitle || 'COUNTER!', '#f5ebd6', 1.1);
+        }
 
         const isResolute =
           seeThroughRes.triggeredSeeThrough ||
@@ -5239,6 +5238,8 @@ export default function KaliyugaArena() {
 
         let hitAny = false;
         let presentedImpact = false;
+        let presentedPostureBreak = false;
+        let displayedDamage = false;
 
         const corridorEndX = originX + Math.cos(p.slashAngle) * heavySpec.corridorLengthPx;
         const corridorEndY = originY + Math.sin(p.slashAngle) * heavySpec.corridorLengthPx;
@@ -5388,6 +5389,12 @@ export default function KaliyugaArena() {
                 angle: kAngle,
                 intensity: 1.12 + orbsUsed * 0.08,
               });
+              if (agniBladeWake) {
+                webglDemonSlayerVfxRef.current?.spawnGroundLightBounce({
+                  x: e.x, y: e.y, radius: 93 + orbsUsed * 6, duration: 0.37,
+                  palette: primaryHeavyPalette, intensity: 0.57,
+                });
+              }
             }
             // Tactile 45ms+ heavy hit-stop + subtle 2-frame Sumi-e impact flash
             sim.hitstopTimer = Math.max(sim.hitstopTimer, Math.max(0.045, heavyHitRes.hitstopSec));
@@ -5414,20 +5421,21 @@ export default function KaliyugaArena() {
             if (heavyHitRes.triggeredPostureBreak) {
               sim.runPostureBreaks += 1;
               recordQuestEvent('shatter_posture', 1);
-              webglDemonSlayerVfxRef.current?.spawnGroundLightBounce({
-                x: e.x, y: e.y, radius: 84, duration: 0.28,
-                palette: primaryHeavyPalette, intensity: 0.76,
-              });
-              spawnFloatingText(
-                e.x,
-                e.y - 88,
-                'POSTURE BROKEN! [F] EXECUTE',
-                '#ff4d3b',
-                1.22
-              );
+              if (!presentedPostureBreak) {
+                presentedPostureBreak = true;
+                if (!agniBladeWake) {
+                  webglDemonSlayerVfxRef.current?.spawnGroundLightBounce({
+                    x: e.x, y: e.y, radius: 84, duration: 0.28,
+                    palette: primaryHeavyPalette, intensity: 0.76,
+                  });
+                }
+                spawnFloatingText(e.x, e.y - 88, 'POSTURE BROKEN! [F] EXECUTE', '#ff4d3b', 1.08);
+              }
             }
 
-            spawnTengenClashSparks(bloodDemonArtsRef.current, e.x, e.y - 24, 14, 340);
+            if (!agniBladeWake) {
+              spawnTengenClashSparks(bloodDemonArtsRef.current, e.x, e.y - 24, 14, 340);
+            }
             if (orbsUsed >= 2) {
               spawnExplodingBloodSeed(bloodDemonArtsRef.current, {
                 x: e.x,
@@ -5440,7 +5448,7 @@ export default function KaliyugaArena() {
               });
             }
             webglDemonSlayerVfxRef.current?.spawnSparkBurst({
-              x: e.x, y: e.y - 25, count: 14, speed: 340, palette: primaryHeavyPalette,
+              x: e.x, y: e.y - 25, count: agniBladeWake ? 6 : 14, speed: 340, palette: primaryHeavyPalette,
             });
             spawnParticles(
               e.x + Math.cos(heavyHitRes.spray.sprayAngleRad) * 12,
@@ -5469,18 +5477,10 @@ export default function KaliyugaArena() {
               3.4,
               140
             );
-            spawnFloatingText(
-              e.x,
-              e.y - 58,
-              isResolute
-                ? `COUNTER ${heavyHitRes.hpLost}!`
-                : brokeGuard
-                ? `GUARD CRUSH ${heavyHitRes.hpLost}!`
-                : `${heavyHitRes.hpLost}!`,
-              '#ff4d3b',
-              1.22,
-              e.type === 'dundubhi' && !e.armorCracked ? 'BRONZE ARMOR! BAIT INTO PILLAR' : undefined
-            );
+            if (heavyHitRes.hpLost > 0 && (!displayedDamage || e.isBoss)) {
+              displayedDamage = true;
+              spawnFloatingText(e.x, e.y - 58, `${heavyHitRes.hpLost}!`, '#ff4d3b', 1.12);
+            }
           }
         });
 
@@ -10331,6 +10331,10 @@ export default function KaliyugaArena() {
       const impactsAsset = getProcessedSpriteSync(GAME_ASSETS.combatImpacts2x2);
       const brazierFlameAsset = getProcessedSpriteSync(GAME_ASSETS.brazierFlame4x1);
       const flicker = 0.88 + Math.sin(now * 0.008) * 0.08 + Math.cos(now * 0.019) * 0.04;
+      const impactLight = sakugaDirectorRef.current;
+      const [impactRed, impactGreen, impactBlue] = impactLight.activeLightRgb;
+      const impactLightHex = (impactRed << 16) | (impactGreen << 8) | impactBlue;
+      const chamberLightHex = resolveChamberAtmosphere(isRenderHubMode ? -1 : sim.chamberIndex).rimAccentHex;
       const primaryLightX = isRenderHubMode
         ? HUB_SAVITRI_POS.x
         : (chamberSpec.braziers[0]?.x ?? 0.5) * worldW;
@@ -11014,7 +11018,6 @@ export default function KaliyugaArena() {
             baseRadius: 14,
             elevationY: 0,
             lightSourceX: primaryLightX,
-            accentColor: '#f2c45a',
           });
           if (!boss3dRef.current) {
             boss3dRef.current = new Boss3DRenderer(
@@ -11092,7 +11095,6 @@ export default function KaliyugaArena() {
             baseRadius: 18,
             elevationY: 0,
             lightSourceX: primaryLightX,
-            accentColor: '#ff7a33',
           });
           if (!boss3dRef.current) {
             boss3dRef.current = new Boss3DRenderer(
@@ -11247,14 +11249,7 @@ export default function KaliyugaArena() {
                   : e.type === 'dundubhi'
                   ? 'dundubhi'
                   : 'vrikodara';
-              const chamberMood = resolveChamberAtmosphere(sim.chamberIndex);
-              const sakugaBounce = sakugaDirectorRef.current;
-              const bounceHex =
-                sakugaBounce.activeLightIntensity > 0.14
-                  ? elementalPaletteToBounceHex(
-                      sim.player.stance === 'pillar' ? 'wind' : sim.player.stance === 'thrust' ? 'thunder' : varunaInfusionTimerRef.current > 0 ? 'water' : 'hinokami'
-                    )
-                  : chamberMood.rimAccentHex;
+              const impactStrength = sampleCombatLightIntensity(impactLight, e.x, e.y);
               const renderedBoss3D =
                 boss3d &&
                 boss3d.updateAndRender({
@@ -11276,11 +11271,8 @@ export default function KaliyugaArena() {
                   isPostureBroken: e.postureBrokenTimer > 0,
                   isHitFlash: isFlash,
                   isParrying: e.parryStanceTimer > 0,
-                  envBounceHex: bounceHex,
-                  envBounceStrength:
-                    sakugaBounce.activeLightIntensity > 0.14
-                      ? Math.min(1, sakugaBounce.activeLightIntensity)
-                      : 0.25,
+                  envBounceHex: impactStrength > 0.24 ? impactLightHex : chamberLightHex,
+                  envBounceStrength: Math.max(0.24, impactStrength),
                 });
 
               if (renderedBoss3D && boss3d) {
@@ -11297,7 +11289,6 @@ export default function KaliyugaArena() {
                   baseRadius: Math.round(11 * scaleAuthority * clampedGrowth),
                   elevationY: bob,
                   lightSourceX: primaryLightX,
-                  accentColor: '#ff5a1f',
                 });
 
                 // Heroic Monumental Boss Scale Authority + Exact Camera-Projected Ground Foot Anchor
@@ -11380,7 +11371,6 @@ export default function KaliyugaArena() {
                 baseRadius: Math.round(11 * scaleAuth * clampedGrowth),
                 elevationY: bob,
                 lightSourceX: primaryLightX,
-                accentColor: '#ff5a1f',
               });
               // Sculpted horned rakshasa warlord silhouette while 3D boss rig finishes streaming
               ctx.save();
@@ -11562,12 +11552,6 @@ export default function KaliyugaArena() {
                     : 11.5,
                 elevationY: bob,
                 lightSourceX: primaryLightX,
-                accentColor:
-                  e.aiState === 'windup'
-                    ? '#ef4444'
-                    : e.trait === 'vajra_shield'
-                    ? '#94a3b8'
-                    : '#94a3b8',
               });
 
               const drawSize = Math.round(targetH * 1.06);
@@ -11675,10 +11659,10 @@ export default function KaliyugaArena() {
             ctx.beginPath();
             ctx.arc(0, 0, e.isBoss ? 38 : 22, 0, Math.PI * 2);
             ctx.stroke();
-            ctx.strokeStyle = 'rgba(255, 206, 92, 0.85)';
+            ctx.strokeStyle = 'rgba(229, 186, 117, 0.62)';
             ctx.lineWidth = 2.2;
-            ctx.setLineDash([10, 6]);
-            ctx.lineDashOffset = -now * 0.03;
+            ctx.setLineDash([5, 8]);
+            ctx.lineDashOffset = -now * 0.014;
             ctx.beginPath();
             ctx.arc(0, 0, e.isBoss ? 38 : 22, 0, Math.PI * 2);
             ctx.stroke();
@@ -11764,8 +11748,6 @@ export default function KaliyugaArena() {
 
           const velocitySkewX = Math.max(-0.22, Math.min(0.22, (p.vx / 225) * 0.16));
 
-          // 2. Ground Location Tracking (Handled by drawGrounded3DContactShadow — subtle saffron foot contact ring on floor Layer 2!)
-
           // 5.5. 60FPS Real-Time 3D Animated Rudra
           const playerRim = 'gold';
           const rudra3d = rudra3dRef.current;
@@ -11786,6 +11768,7 @@ export default function KaliyugaArena() {
           });
           const liveStrike = activeStrikeRef.current;
           const rudraIsSwinging = coreLock.rudraIsAttacking || coreLock.rudraIsHeavyAttack;
+          const impactStrength = sampleCombatLightIntensity(impactLight, p.x, p.y);
           const rendered3D =
             rudra3d &&
             rudra3d.updateAndRender({
@@ -11820,22 +11803,8 @@ export default function KaliyugaArena() {
                   activeEnd: liveStrike.sync.activeEnd,
                 } : undefined,
               susanooActive: coreLock.isSusanooActive,
-              envBounceHex:
-                sakugaDirectorRef.current.activeLightIntensity > 0.14
-                  ? elementalPaletteToBounceHex(
-                      varunaInfusionTimerRef.current > 0
-                        ? 'water'
-                        : p.stance === 'pillar'
-                        ? 'wind'
-                        : p.stance === 'thrust'
-                        ? 'thunder'
-                        : 'hinokami'
-                    )
-                  : resolveChamberAtmosphere(isRenderHubMode ? -1 : sim.chamberIndex).rimAccentHex,
-              envBounceStrength:
-                sakugaDirectorRef.current.activeLightIntensity > 0.14
-                  ? Math.min(1, sakugaDirectorRef.current.activeLightIntensity)
-                  : 0.24,
+              envBounceHex: impactStrength > 0.24 ? impactLightHex : chamberLightHex,
+              envBounceStrength: Math.max(0.24, impactStrength),
             });
 
           // Render True Animated 3D Kala-Bhairava Susanoo towering around Rudra (source-over + NDC edge fade = ZERO orange square clipping!)
@@ -11883,7 +11852,7 @@ export default function KaliyugaArena() {
             }
           }
 
-          const drawSize = HEROIC_DRAW_SIZES.rudra;
+          const drawSize = HEROIC_DRAW_SIZES.rudra * (chamberSpec.isBossChamber || isRenderHubMode ? 1 : 1.08);
           const anchorX = -drawSize * 0.5;
           const anchorY = -drawSize * (rudra3d?.footAnchorRatio ?? 0.86);
           rudraSpriteRectRef.current = {
@@ -11926,9 +11895,11 @@ export default function KaliyugaArena() {
             const webglVfxLive = webglDemonSlayerVfxRef.current;
             const previous = previousBladeSampleRef.current;
             const sync = liveStrike?.sync;
+            const agniBladeWake = sync?.tier === 'heavy' && liveStrike?.weapon === 'parashu' &&
+              liveStrike.palette === 'hinokami';
             // Light hits commit in the action window. Preserve the visual
             // follow-through on the next frame even if it lands in recovery.
-            const visualEnd = sync?.tier === 'light' ? 0.97 : sync?.activeEnd ?? 0;
+            const visualEnd = sync?.tier === 'light' ? 0.97 : agniBladeWake ? 0.84 : sync?.activeEnd ?? 0;
             const traceBlade = Boolean(
               sync && sync.attackSerial === p.attackSerial && !sync.cancelled &&
               bladePose?.valid && rudraIsSwinging && p.hp > 0 && p.hitFlashTimer <= 0 &&
@@ -11956,16 +11927,17 @@ export default function KaliyugaArena() {
                 const motion = WEAPON_SWING_MOTION[liveStrike.weapon];
                 webglVfxLive.beginBladeTrail(liveTrailKey, {
                   palette: liveStrike.palette,
-                  widthBoostPx: sync.tier === 'heavy' ? motion.trailWidth * 0.68 : motion.trailWidth,
-                  fadeDuration: motion.trailFade,
-                  opacity: sync.tier === 'heavy' ? 0.78 : 0.98,
+                  widthBoostPx: agniBladeWake ? 68 : sync.tier === 'heavy' ? motion.trailWidth * 0.68 : motion.trailWidth,
+                  fadeDuration: agniBladeWake ? 0.38 : motion.trailFade,
+                  opacity: agniBladeWake ? 0.94 : sync.tier === 'heavy' ? 0.78 : 0.98,
+                  agniBladeWake,
                 });
                 liveBladeTrailActiveIdRef.current = liveTrailKey;
                 const previousSample = previous?.serial === sync.attackSerial ? previous.sample : null;
                 const isContinuous = (pose: ArenaBladeSample) =>
                   pose.progress < sample.progress && classifyBladeTrailStep(pose, sample) === 'sweep' &&
                   Math.hypot(pose.tipX - sample.tipX, pose.tipY - sample.tipY) >= 4;
-                if (previousSample && isContinuous(previousSample)) {
+                if (!agniBladeWake && previousSample && isContinuous(previousSample)) {
                   submitBladeSample(previousSample);
                 } else {
                   for (const bakedSeed of rudra3d.getBladeTrailSeeds(sync.attackSerial)) {
@@ -11974,7 +11946,7 @@ export default function KaliyugaArena() {
                     });
                     if (isContinuous(seed)) {
                       submitBladeSample(seed);
-                      break;
+                      if (!agniBladeWake) break;
                     }
                   }
                 }
@@ -12003,8 +11975,6 @@ export default function KaliyugaArena() {
               baseRadius: 17,
               elevationY: 0,
               lightSourceX: primaryLightX,
-              accentColor: p.transformTimer > 0 ? '#ff5226' : '#eab308',
-              isPlayer: true,
             });
 
             ctx.save();

@@ -2,6 +2,7 @@ import fs from 'fs';
 import fsp from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
+import { Readable } from 'node:stream';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/akshat92008/kaalyuga/main';
@@ -407,8 +408,8 @@ export function buildCandidateRepoPaths(decoded: string[]): string[][] {
   return expanded;
 }
 
-export async function resolveStaticAssetBuffer(segments: string[]): Promise<Buffer | null> {
-  const decoded = segments
+function decodeAssetPath(segments: string[]): string[] {
+  return segments
     .map((s) => {
       try {
         return decodeURIComponent(s);
@@ -417,6 +418,20 @@ export async function resolveStaticAssetBuffer(segments: string[]): Promise<Buff
       }
     })
     .filter(Boolean);
+}
+
+async function findLocalAsset(candidatePaths: string[][]): Promise<{ filePath: string; size: number } | null> {
+  const root = process.cwd();
+  for (const parts of candidatePaths) {
+    const filePath = path.join(root, ...parts);
+    const stat = await fsp.stat(filePath).catch(() => null);
+    if (stat?.isFile() && stat.size > 0) return { filePath, size: stat.size };
+  }
+  return null;
+}
+
+export async function resolveStaticAssetBuffer(segments: string[]): Promise<Buffer | null> {
+  const decoded = decodeAssetPath(segments);
 
   if (decoded.length === 0 || isBlockedRuntimeAsset(decoded)) {
     return null;
@@ -431,19 +446,8 @@ export async function resolveStaticAssetBuffer(segments: string[]): Promise<Buff
 
   // 1. Check workspace files (e.g., public/* if present locally) without synchronous git clones
   try {
-    const cwd = process.cwd();
-    for (const relParts of candidatePaths) {
-      const localPath = path.join(cwd, ...relParts);
-      if (fs.existsSync(localPath) && fs.statSync(localPath).isFile()) {
-        const localBuf = await fsp.readFile(localPath);
-        if (localBuf.byteLength > 0) {
-          if (localBuf.byteLength <= MAX_MEMORY_ENTRY_BYTES) {
-            memoryCache.set(cacheKey, localBuf);
-          }
-          return localBuf;
-        }
-      }
-    }
+    const local = await findLocalAsset(candidatePaths);
+    if (local) return await fsp.readFile(local.filePath);
 
     // 2. Check unified persistent disk cache (/tmp/kaliyuga_static_cache)
     const diskPath = getDiskCachePath(cacheKey);
@@ -509,63 +513,64 @@ export async function serveStaticAssetFromProxy(
     return new NextResponse(isHead ? null : 'Bad request', { status: 400 });
   }
 
-  const buffer = await resolveStaticAssetBuffer(segments);
-  if (!buffer) {
+  const decoded = decodeAssetPath(segments);
+  if (decoded.length === 0 || isBlockedRuntimeAsset(decoded)) {
     return new NextResponse(isHead ? null : 'Asset not found', { status: 404 });
   }
 
-  const fileSize = buffer.byteLength;
+  const candidates = buildCandidateRepoPaths(decoded);
+  const diskPath = getDiskCachePath(candidates[0].join('/'));
+  const direct = await findLocalAsset(candidates);
+  const diskStat = direct ? null : await fsp.stat(diskPath).catch(() => null);
+  const local = direct ?? (diskStat?.isFile() && diskStat.size > 0 ? { filePath: diskPath, size: diskStat.size } : null);
+  const buffer = local ? null : await resolveStaticAssetBuffer(segments);
+  const fileSize = local?.size ?? buffer?.byteLength ?? 0;
+  if (!fileSize) {
+    return new NextResponse(isHead ? null : 'Asset not found', { status: 404 });
+  }
+
   const lastSegment = segments[segments.length - 1] || '';
   const ext = path.extname(lastSegment).toLowerCase();
   const contentType = MIME_MAP[ext] || 'application/octet-stream';
+  const baseHeaders = {
+    'Accept-Ranges': 'bytes',
+    'Content-Type': contentType,
+    'Cache-Control': 'public, max-age=31536000, immutable',
+  };
 
   if (isHead) {
     return new NextResponse(null, {
       status: 200,
-      headers: {
-        'Accept-Ranges': 'bytes',
-        'Content-Length': String(fileSize),
-        'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=31536000, immutable',
-      },
+      headers: { ...baseHeaders, 'Content-Length': String(fileSize) },
     });
   }
 
-  const range = req.headers.get('range');
-  if (range) {
-    const parts = range.replace(/bytes=/, '').split('-');
-    const start = parseInt(parts[0], 10);
-    const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
-
-    if (Number.isNaN(start) || Number.isNaN(end) || start >= fileSize || end >= fileSize || start > end) {
+  const rangeHeader = req.headers.get('range');
+  let start = 0;
+  let end = fileSize - 1;
+  if (rangeHeader) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
+    if (match?.[1]) {
+      start = Number(match[1]);
+      end = match[2] ? Math.min(end, Number(match[2])) : end;
+    } else if (match?.[2]) {
+      start = Math.max(0, fileSize - Number(match[2]));
+    }
+    if (!match || (!match[1] && !match[2]) || start >= fileSize || start > end) {
       return new NextResponse(null, {
         status: 416,
-        headers: {
-          'Content-Range': `bytes */${fileSize}`,
-        },
+        headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes */${fileSize}` },
       });
     }
-
-    const chunk = buffer.subarray(start, end + 1);
-    return new NextResponse(new Uint8Array(chunk), {
-      status: 206,
-      headers: {
-        'Content-Range': `bytes ${start}-${end}/${fileSize}`,
-        'Accept-Ranges': 'bytes',
-        'Content-Length': String(chunk.byteLength),
-        'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=31536000, immutable',
-      },
-    });
   }
 
-  return new NextResponse(new Uint8Array(buffer), {
-    status: 200,
-    headers: {
-      'Accept-Ranges': 'bytes',
-      'Content-Length': String(fileSize),
-      'Content-Type': contentType,
-      'Cache-Control': 'public, max-age=31536000, immutable',
-    },
+  const body = local
+    ? Readable.toWeb(fs.createReadStream(local.filePath, { start, end })) as ReadableStream<Uint8Array>
+    : new Uint8Array(buffer!.subarray(start, end + 1));
+  const headers = new Headers({ ...baseHeaders, 'Content-Length': String(end - start + 1) });
+  if (rangeHeader) headers.set('Content-Range', `bytes ${start}-${end}/${fileSize}`);
+  return new NextResponse(body, {
+    status: rangeHeader ? 206 : 200,
+    headers,
   });
 }

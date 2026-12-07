@@ -541,6 +541,11 @@ export function renderChiaroscuroAndFloorBlowouts(
   }
 }
 
+export function sampleCombatLightIntensity(state: SakugaDirectorState, x: number, y: number): number {
+  const distance = Math.hypot(state.activeLightX - x, state.activeLightY - y);
+  return Math.min(1, state.activeLightIntensity * Math.pow(Math.max(0, 1 - distance / 235), 1.5));
+}
+
 export function renderCombatActorBounce(
   ctx: CanvasRenderingContext2D,
   state: SakugaDirectorState,
@@ -550,8 +555,7 @@ export function renderCombatActorBounce(
 ): void {
   const dx = state.activeLightX - x;
   const dy = state.activeLightY - y;
-  const distance = Math.hypot(dx, dy);
-  const intensity = state.activeLightIntensity * Math.pow(Math.max(0, 1 - distance / 235), 1.5);
+  const intensity = sampleCombatLightIntensity(state, x, y);
   if (intensity < 0.055) return;
   // Put the color on the side facing the strike and leave the contour visible.
   const sourceX = Math.max(-size * 0.24, Math.min(size * 0.24, dx * 0.24));
@@ -582,23 +586,24 @@ export function renderDynamicElementalCastShadow(
   actorY: number,
   actorRadius = 22
 ): void {
-  if (state.activeLightIntensity <= 0.08) return;
+  const intensity = sampleCombatLightIntensity(state, actorX, actorY);
+  if (intensity <= 0.08) return;
   const dx = actorX - state.activeLightX;
   const dy = actorY - state.activeLightY;
   const dist = Math.hypot(dx, dy);
-  if (dist < 14 || dist > 520) return;
+  if (dist < 14) return;
 
   const dirX = dx / dist;
   const dirY = dy / dist;
-  const shadowLen = Math.min(130, Math.max(44, (1 - dist / 520) * 140)) * Math.min(1, state.activeLightIntensity);
+  const shadowLen = (48 + 58 * intensity) * intensity;
   const angle = Math.atan2(dirY * 0.65, dirX);
 
   ctx.save();
   ctx.translate(actorX, actorY + 2);
   ctx.rotate(angle);
   const grad = ctx.createLinearGradient(0, 0, shadowLen, 0);
-  grad.addColorStop(0, `rgba(4, 3, 9, ${(0.62 * Math.min(1, state.activeLightIntensity)).toFixed(3)})`);
-  grad.addColorStop(0.65, `rgba(4, 3, 9, ${(0.28 * Math.min(1, state.activeLightIntensity)).toFixed(3)})`);
+  grad.addColorStop(0, `rgba(4, 3, 9, ${(0.62 * intensity).toFixed(3)})`);
+  grad.addColorStop(0.65, `rgba(4, 3, 9, ${(0.28 * intensity).toFixed(3)})`);
   grad.addColorStop(1, 'rgba(4, 3, 9, 0)');
   ctx.fillStyle = grad;
   ctx.beginPath();

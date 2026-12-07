@@ -1,6 +1,7 @@
 /* Kaliyuga Act I: real Chromium screenshots and live route interaction smoke. */
 'use strict';
 const { chromium } = require('playwright');
+const { captureGameFrame } = require('./captureGameFrame.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,8 +12,8 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--disable-web-security']
+    ...((process.env.CHROME_PATH || process.env.CHROMIUM_EXECUTABLE_PATH) ? { executablePath: process.env.CHROME_PATH || process.env.CHROMIUM_EXECUTABLE_PATH } : {}),
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader', '--disable-web-security']
   });
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
   const report = {
@@ -25,10 +26,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
     // Software WebGL can stall GPU readback for >30s. A failed screenshot must
     // be recorded as MISSING VISUAL EVIDENCE, not obscure live combat failures.
     try {
-      await page.screenshot({
-        path: path.join(OUTPUT, file), fullPage: false,
-        timeout: 14000, animations: 'disabled',
-      });
+      await captureGameFrame(page, path.join(OUTPUT, file));
       report.screenshots.push(file);
       return true;
     } catch (error) {
@@ -37,10 +35,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
       // error when both readbacks fail so CI can reject incomplete coverage.
       const jpeg = name + '.jpg';
       try {
-        await page.screenshot({
-          path: path.join(OUTPUT, jpeg), type: 'jpeg', quality: 84,
-          fullPage: false, timeout: 22000, animations: 'disabled',
-        });
+        await captureGameFrame(page, path.join(OUTPUT, jpeg));
         report.screenshots.push(jpeg);
         return true;
       } catch (fallbackError) {
@@ -85,13 +80,12 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
     }, null, { timeout: 35000 });
     const qa = () => page.evaluate(() => window.__kaliyugaPhaseQA);
     const fixture = () => page.evaluate(() => window.__kaliyugaPhaseQAFixture.grantResources());
-    const countEvent = async (name) => (await qa()).recentEvents.filter(e => e.name === name).length;
+    const eventCursor = () => page.evaluate(() => performance.now());
     const assertEvent = async (name, meta, before) => {
       await page.waitForFunction(({ name, meta, before }) => {
         const arr = window.__kaliyugaPhaseQA?.recentEvents || [];
-        return arr.filter(e => e.name === name).length > before &&
-          arr.some(e => e.name === name && e.meta === meta);
-      }, { name, meta, before }, { timeout: 16000 });
+        return arr.some(e => e.name === name && e.meta === meta && e.frameTime > before);
+      }, { name, meta, before }, { polling: 50, timeout: 16000 });
     };
     // Active-frame QA is independent of artistic screenshot inspection.
     // Record the LIVE gameplay clock and impact anchor for each weapon event.
@@ -126,7 +120,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
       await page.keyboard.press(attack.key);
       const pre = await qa();
       assert.equal(pre.stance, attack.stance, 'Stance switch did not reach gameplay');
-      const before = await countEvent('heavy-contact');
+      const before = await eventCursor();
       await page.keyboard.press('k');
       await assertEvent('heavy-contact', attack.element, before);
       await assertContactAnchor('heavy-contact', attack.element, 0.28, 110);
@@ -143,7 +137,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
       await fixture();
       await page.waitForTimeout(950);
       await page.keyboard.press(light.key);
-      const lightBefore = await countEvent('light-contact');
+      const lightBefore = await eventCursor();
       await page.keyboard.press('j');
       await assertEvent('light-contact', light.stance, lightBefore);
       await assertContactAnchor('light-contact', light.stance, 0.0);
@@ -158,7 +152,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
     ]) {
       await fixture();
       await page.waitForTimeout(980);
-      const before = await countEvent('astra-invoked');
+      const before = await eventCursor();
       await page.keyboard.press(astra.key);
       await assertEvent('astra-invoked', astra.id, before);
       // The cast event precedes WebGL's next animation frame; a screenshot
@@ -170,7 +164,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
 
     await fixture();
     await page.waitForTimeout(950);
-    const waterBefore = await countEvent('varuna-water-dragon');
+    const waterBefore = await eventCursor();
     await page.keyboard.press('4');
     await assertEvent('varuna-water-dragon', 'varuna', waterBefore);
     await page.waitForTimeout(160);
@@ -181,16 +175,23 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
     await page.waitForTimeout(1100);
     await page.keyboard.press('z');
     await page.waitForFunction(() => window.__kaliyugaPhaseQA?.transformRemaining > 0, null, { timeout: 9000 });
-    const guardianBefore = await countEvent('heavy-contact');
+    const guardianBefore = await eventCursor();
     await page.keyboard.press('k');
     await assertEvent('heavy-contact', 'guardian', guardianBefore);
     await capture('10-guardian-heavy-contact');
     report.checks.push('real guardian transformation and guardian-element heavy contact');
 
+    await page.evaluate(() => window.__kaliyugaPhaseQAFixture.preparePerfectParry());
+    await page.keyboard.press('ShiftLeft');
+    await page.waitForFunction(() => window.__kaliyugaPhaseQA?.combatImpact.inkKind === 'parry_clash',
+      null, { polling: 50, timeout: 16000 });
+    await capture('11-perfect-parry');
+    report.checks.push('real perfect parry and confirmed clash frame');
+
     for (const variant of ['downward_crush', 'spin_360_cleave', 'impaling_lunge']) {
       await page.evaluate(v => window.__kaliyugaPhaseQAFixture.prepareExecution(v), variant);
       await page.waitForTimeout(750);
-      const before = await countEvent('execution-contact');
+      const before = await eventCursor();
       await page.keyboard.press('f');
       await assertEvent('execution-contact', variant, before);
       const executionThresholds = { downward_crush: 0.51, spin_360_cleave: 0.47, impaling_lunge: 0.42 };
@@ -203,7 +204,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
       );
       const completed = await qa();
       assert.equal(
-        completed.recentEvents.filter(e => e.name === 'execution-contact' && e.meta === variant).length,
+        completed.recentEvents.filter(e => e.name === 'execution-contact' && e.meta === variant && e.frameTime > before).length,
         1,
         'Execution contact must commit exactly once: ' + variant
       );
@@ -212,7 +213,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
     // Skipping an authored execution camera must NOT skip damage or leave
     // Rudra input/camera permanently locked. Test against the real F key path.
     await page.evaluate(() => window.__kaliyugaPhaseQAFixture.prepareExecution('downward_crush'));
-    const skipImpactBefore = await countEvent('execution-contact');
+    const skipImpactBefore = await eventCursor();
     await page.keyboard.press('f');
     await page.waitForFunction(
       () => window.__kaliyugaPhaseQA?.cameraKind === 'execution',
