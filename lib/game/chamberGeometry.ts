@@ -364,6 +364,8 @@ export function renderParallaxAbyss(
 
 // Singleton 60 FPS Arena Video Pool (Only 1 active GPU-accelerated decoder at a time, zero double-blit)
 const arenaVideoPool = new Map<string, HTMLVideoElement>();
+const MAX_RESIDENT_ARENA_VIDEOS = 4;
+const arenaVideoFade = new WeakMap<CanvasRenderingContext2D, { video: HTMLVideoElement; readyAt: number }>();
 let currentPlayingVideoUrl: string | null = null;
 const arenaVideoPlayPending = new Set<string>();
 let videoGestureUnlockBound = false;
@@ -382,12 +384,21 @@ function bindVideoGestureUnlock(): void {
   window.addEventListener('keydown', resumeActiveVideo, { passive: true });
 }
 
-export function prewarmArenaVideo(videoUrl: string | undefined): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined' || !videoUrl) {
-    return;
+function ensureArenaVideo(videoUrl: string): HTMLVideoElement {
+  const cached = arenaVideoPool.get(videoUrl);
+  if (cached) return cached;
+
+  if (arenaVideoPool.size >= MAX_RESIDENT_ARENA_VIDEOS) {
+    for (const [url, oldVideo] of arenaVideoPool) {
+      if (url === currentPlayingVideoUrl) continue;
+      oldVideo.pause();
+      oldVideo.removeAttribute('src');
+      oldVideo.load();
+      arenaVideoPool.delete(url);
+      break;
+    }
   }
-  bindVideoGestureUnlock();
-  if (arenaVideoPool.has(videoUrl)) return;
+
   const video = document.createElement('video');
   video.muted = true;
   video.defaultMuted = true;
@@ -395,15 +406,14 @@ export function prewarmArenaVideo(videoUrl: string | undefined): void {
   video.playsInline = true;
   video.preload = 'auto';
   video.src = encodeURI(videoUrl);
-  const tryStart = () => {
-    if (currentPlayingVideoUrl === videoUrl && video.paused) {
-      video.play().catch(() => {});
-    }
-  };
-  video.addEventListener('loadeddata', tryStart);
-  video.addEventListener('canplay', tryStart);
-  video.load();
   arenaVideoPool.set(videoUrl, video);
+  video.load();
+  return video;
+}
+
+export function prewarmArenaVideo(videoUrl: string | undefined): void {
+  if (typeof window === 'undefined' || !videoUrl) return;
+  ensureArenaVideo(videoUrl);
 }
 
 export function getOrStartArenaVideo(videoUrl: string | undefined, paused: boolean = false): HTMLVideoElement | null {
@@ -411,26 +421,7 @@ export function getOrStartArenaVideo(videoUrl: string | undefined, paused: boole
     return null;
   }
   bindVideoGestureUnlock();
-  let video = arenaVideoPool.get(videoUrl);
-  if (!video) {
-    video = document.createElement('video');
-    video.muted = true;
-    video.defaultMuted = true;
-    video.loop = true;
-    video.playsInline = true;
-    video.preload = 'auto';
-    video.src = encodeURI(videoUrl);
-    const targetVid = video;
-    const tryStart = () => {
-      if (currentPlayingVideoUrl === videoUrl && targetVid.paused) {
-        targetVid.play().catch(() => {});
-      }
-    };
-    targetVid.addEventListener('loadeddata', tryStart);
-    targetVid.addEventListener('canplay', tryStart);
-    targetVid.load();
-    arenaVideoPool.set(videoUrl, video);
-  }
+  const video = ensureArenaVideo(videoUrl);
 
   // Pause all other chamber videos so devices only decode 1 active arena MP4
   if (currentPlayingVideoUrl !== videoUrl) {
@@ -484,13 +475,22 @@ export function renderIsometricChamberPlatform(
   const biome = getChamberBiomeProfile(chamberIndex);
   const resolvedVideoUrl = !disableVideoBg ? activeVideoUrl : undefined;
   const activeVideo = resolvedVideoUrl ? getOrStartArenaVideo(resolvedVideoUrl, false) : null;
-  // Render decoded MP4 frame 0 immediately instead of waiting for currentTime > 0.01
   const isVideoReady =
     Boolean(activeVideo) &&
     activeVideo!.readyState >= 2 &&
     activeVideo!.videoWidth > 0 &&
     activeVideo!.videoHeight > 0;
   const isBgImgReady = Boolean(bgImg && bgImg.complete && bgImg.naturalWidth > 0);
+  let videoOpacity = 0;
+  if (activeVideo && isVideoReady) {
+    const previous = arenaVideoFade.get(ctx);
+    const transition = previous?.video === activeVideo ? previous : { video: activeVideo, readyAt: now };
+    if (previous !== transition) arenaVideoFade.set(ctx, transition);
+    const progress = Math.max(0, Math.min(1, (now - transition.readyAt) / 360));
+    videoOpacity = progress * progress * (3 - 2 * progress);
+  } else if (!activeVideo || activeVideo !== arenaVideoFade.get(ctx)?.video) {
+    arenaVideoFade.delete(ctx);
+  }
 
   // 1. Paint per-chamber 60-30-10 sanctuary backdrop base + static art underneath so there is NEVER a blank frame
   const floorGrad = ctx.createRadialGradient(
@@ -507,12 +507,15 @@ export function renderIsometricChamberPlatform(
   ctx.fillStyle = floorGrad;
   ctx.fillRect(0, 0, worldW, worldH);
 
-  if (isBgImgReady && bgImg) {
+  if (isBgImgReady && bgImg && videoOpacity < 1) {
     ctx.drawImage(bgImg, 0, 0, worldW, worldH);
   }
 
-  if (isVideoReady && activeVideo) {
+  if (activeVideo && videoOpacity > 0) {
+    ctx.save();
+    ctx.globalAlpha *= videoOpacity;
     ctx.drawImage(activeVideo, 0, 0, worldW, worldH);
+    ctx.restore();
   }
 
   if (!isBgImgReady && !isVideoReady) {

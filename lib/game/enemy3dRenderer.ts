@@ -1,3 +1,4 @@
+import { SPRITE_FRAME_BUDGET, SpriteFrameCache } from './spriteFrameCache';
 import * as THREE from 'three';
 import { computeCameraFootAnchorRatio } from './kalaBhairavaSusanoo';
 import type { EnemyTrait, Warden3DRigKey } from './assets';
@@ -820,6 +821,10 @@ export function bindTexturedGeometryToSkeleton(
 }
 
 export class Enemy3DRenderer {
+  public get cachedFrameBytes(): number {
+    return this.atlasFrameCache.retainedBytes;
+  }
+
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
@@ -827,7 +832,7 @@ export class Enemy3DRenderer {
   private loadingSlots: Set<string> = new Set();
   private size: number;
   private activeSlotKey: string | null = null;
-  private atlasFrameCache: Map<string, HTMLCanvasElement> = new Map();
+  private readonly atlasFrameCache = new SpriteFrameCache<HTMLCanvasElement>(SPRITE_FRAME_BUDGET.enemies);
   private slotLastCanvas: Map<string, HTMLCanvasElement> = new Map();
   private lastActiveCanvas: HTMLCanvasElement | null = null;
   private frameBudgetWindowMs = 0;
@@ -955,11 +960,7 @@ export class Enemy3DRenderer {
 
     const flushCache = () => {
       const prefix = `${slot.key}:`;
-      for (const cacheKey of Array.from(this.atlasFrameCache.keys())) {
-        if (cacheKey.startsWith(prefix)) {
-          this.atlasFrameCache.delete(cacheKey);
-        }
-      }
+      this.atlasFrameCache.deletePrefix(prefix);
     };
 
     if (slot.weaponKind === 'longbow') {
@@ -1212,11 +1213,7 @@ export class Enemy3DRenderer {
           registerClip('death', deathAnimGroup);
 
           const prefix = `${slot.key}:`;
-          for (const cacheKey of Array.from(this.atlasFrameCache.keys())) {
-            if (cacheKey.startsWith(prefix)) {
-              this.atlasFrameCache.delete(cacheKey);
-            }
-          }
+          this.atlasFrameCache.deletePrefix(prefix);
           this.prewarmSlotFrames(slotKey, ['idle', 'chase', 'windup', 'attack', 'hurt']);
         });
       };
@@ -1405,11 +1402,7 @@ export class Enemy3DRenderer {
           fCtx.fillStyle = 'rgba(255, 184, 71, 0.34)';
           fCtx.fillRect(0, 0, flashCanvas.width, flashCanvas.height);
           fCtx.globalCompositeOperation = 'source-over';
-          if (this.atlasFrameCache.size > 120) {
-            const oldestKey = this.atlasFrameCache.keys().next().value;
-            if (oldestKey) this.atlasFrameCache.delete(oldestKey);
-          }
-          this.atlasFrameCache.set(cacheKey, flashCanvas);
+          this.atlasFrameCache.set(cacheKey, flashCanvas, flashCanvas);
           this.lastActiveCanvas = flashCanvas;
           return flashCanvas;
         }
@@ -1478,11 +1471,7 @@ export class Enemy3DRenderer {
       cacheFrame: false,
     });
 
-    if (this.atlasFrameCache.size > 120) {
-      const oldestKey = this.atlasFrameCache.keys().next().value;
-      if (oldestKey) this.atlasFrameCache.delete(oldestKey);
-    }
-    this.atlasFrameCache.set(cacheKey, bakedCanvas);
+    this.atlasFrameCache.set(cacheKey, bakedCanvas, bakedCanvas);
     if (!hitFlash) {
       this.slotLastCanvas.set(activeKey, bakedCanvas);
     }

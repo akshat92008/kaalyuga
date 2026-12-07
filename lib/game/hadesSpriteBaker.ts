@@ -410,14 +410,14 @@ export function setupSharedStudioLightingRig(
   scene: THREE.Scene,
   distanceScale = 1.0
 ): SharedStudioRigLights {
-  const ambient = new THREE.HemisphereLight(0xa3b8ff, 0x3b2218, 1.25);
+  const ambient = new THREE.HemisphereLight(0xb0bef0, 0x493026, 1.1);
   scene.add(ambient);
 
-  const keyLight = new THREE.DirectionalLight(0xffe1b8, 2.35);
-  keyLight.position.set(3.0 * distanceScale, 5.2 * distanceScale, 4.0 * distanceScale);
+  const keyLight = new THREE.DirectionalLight(0xffdfb5, 2.18);
+  keyLight.position.set(3.0 * distanceScale, 5.4 * distanceScale, 2.4 * distanceScale);
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xc2d4f2, 0.28);
+  const fillLight = new THREE.DirectionalLight(0xc2d4f2, 0.34);
   fillLight.position.set(-3.2 * distanceScale, 2.4 * distanceScale, 2.0 * distanceScale);
   scene.add(fillLight);
 

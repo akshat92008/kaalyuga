@@ -1,3 +1,4 @@
+import { SPRITE_FRAME_BUDGET, SpriteFrameCache } from './spriteFrameCache';
 import * as THREE from 'three';
 import {
   bindTexturedGeometryToSkeleton,
@@ -286,6 +287,10 @@ function quantizeRudraYaw(yaw: number, software: boolean): { index: number; angl
 }
 
 export class Rudra3DRenderer {
+  public get cachedFrameBytes(): number {
+    return this.frameCache.retainedBytes;
+  }
+
   private readonly size: number;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
@@ -305,8 +310,7 @@ export class Rudra3DRenderer {
   private blendOutCanvas: HTMLCanvasElement | null = null;
   private blendDurationSec = 0;
   private blendElapsedSec = 0;
-  private frameCache: Map<string, HTMLCanvasElement> = new Map();
-  private bladePoseCache: Map<string, BakedBladePose> = new Map();
+  private readonly frameCache = new SpriteFrameCache<{ frame: HTMLCanvasElement; bladePose: BakedBladePose }>(SPRITE_FRAME_BUDGET.rudra);
   private latestBladePose: BakedBladePose = {
     rootU: 0.5,
     rootV: 0.48,
@@ -613,9 +617,7 @@ export class Rudra3DRenderer {
               const action = this.mixer.clipAction(cleanClip);
               this.actions[state] = action;
               const prefix = `rudra:${state}:`;
-              for (const k of Array.from(this.frameCache.keys())) {
-                if (k.startsWith(prefix)) this.frameCache.delete(k);
-              }
+              this.frameCache.deletePrefix(prefix);
             });
           });
         });
@@ -741,7 +743,9 @@ export class Rudra3DRenderer {
     if (window && serial !== undefined && this.trailSeeds?.serial !== serial &&
         input.attackProgress >= window.activeStart && input.attackProgress <= window.activeEnd) {
       const samples: { progress: number; pose: BakedBladePose }[] = [];
-      const offsets = input.isHeavyAttack ? [0.16] : [0.09, 0.23, 0.36, 0.45];
+      const offsets = input.isHeavyAttack
+        ? window.weapon === 'parashu' && input.stance === 'smash' ? [0.19, 0.13, 0.065] : [0.16]
+        : [0.09, 0.23, 0.36, 0.45];
       for (const offset of offsets) {
         const progress = Math.max(0, input.attackProgress - offset);
         const seed = resolveRudraAnimStateAndClock({ ...input, attackProgress: progress },
@@ -836,11 +840,8 @@ export class Rudra3DRenderer {
 
     const cached = this.frameCache.get(cacheKey);
     if (cached) {
-      const cachedPose = this.bladePoseCache.get(cacheKey);
-      if (cachedPose) {
-        this.latestBladePose = cachedPose;
-      }
-      return cached;
+      this.latestBladePose = cached.bladePose;
+      return cached.frame;
     }
 
     const renderer = getSharedStudioWebGLRenderer(this.size);
@@ -978,15 +979,7 @@ export class Rudra3DRenderer {
       cacheFrame: false,
     });
 
-    if (this.frameCache.size > 1100) {
-      const oldest = this.frameCache.keys().next().value;
-      if (oldest) {
-        this.frameCache.delete(oldest);
-        this.bladePoseCache.delete(oldest);
-      }
-    }
-    this.frameCache.set(cacheKey, baked);
-    this.bladePoseCache.set(cacheKey, bakedPose);
+    this.frameCache.set(cacheKey, { frame: baked, bladePose: bakedPose }, baked);
     this.latestBladePose = bakedPose;
 
     return baked;
@@ -1054,7 +1047,6 @@ export class Rudra3DRenderer {
       this.prewarmTimer = null;
     }
     this.frameCache.clear();
-    this.bladePoseCache.clear();
   }
 }
 

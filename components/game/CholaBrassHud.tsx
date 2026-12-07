@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Flame, Shield, Swords, Waves, Zap } from 'lucide-react';
+import { Flame, Shield, Swords, Waves, Wind, Zap } from 'lucide-react';
 import { CHAMBERS } from '@/lib/game/assets';
 import { STANCE_CONFIGS, StaffStance } from '@/lib/game/rules';
 import { computeSavitriLanternHudState } from '@/lib/game/kalaBhairavaSusanoo';
@@ -74,26 +74,20 @@ export default function CholaBrassHud({
   return (
     <div
       data-testid="pc-combat-hotbar"
-      className="pointer-events-auto self-start ml-12 mb-1 bg-[#0b0809]/95 border-2 border-[#c8963e] shadow-[0_14px_34px_rgba(0,0,0,0.96)] text-[11px] font-mono-num text-[#f5ebd6] relative"
+      className="pointer-events-auto self-start ml-3 sm:ml-8 mb-2 w-fit max-w-[calc(100vw-2rem)] border-l border-[#9a7349]/80 bg-linear-to-r from-[#100a0c]/95 via-[#100a0c]/85 to-[#100a0c]/35 text-[11px] font-mono-num text-[#f5ebd6]"
       style={{
         boxShadow: susanooActive
-          ? '0 0 24px rgba(255, 74, 28, 0.45), inset 0 0 0 1px rgba(255, 212, 107, 0.35)'
-          : '0 12px 32px rgba(0, 0, 0, 0.94), inset 0 0 0 1px rgba(212, 165, 72, 0.28)',
+          ? '0 4px 24px rgba(163, 37, 25, 0.35)'
+          : '0 8px 22px rgba(0, 0, 0, 0.37)',
       }}
     >
-      {/* Engraved Chola Brass Corner Rivets */}
-      <span className="pointer-events-none absolute -top-[2px] -left-[2px] w-2 h-2 border-t-2 border-l-2 border-[#f7d88b]" />
-      <span className="pointer-events-none absolute -top-[2px] -right-[2px] w-2 h-2 border-t-2 border-r-2 border-[#f7d88b]" />
-      <span className="pointer-events-none absolute -bottom-[2px] -left-[2px] w-2 h-2 border-b-2 border-l-2 border-[#f7d88b]" />
-      <span className="pointer-events-none absolute -bottom-[2px] -right-[2px] w-2 h-2 border-b-2 border-r-2 border-[#f7d88b]" />
-
       <div className="px-3 py-2 flex flex-col gap-1.5">
         {/* Row 1: Savitri's Lantern Shrine Housing + Carved Chola Vitality + 4 Rudraksha Focus Beads */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Savitri Lantern Emblem & Chamber Plate */}
           <div
             data-testid="savitri-lantern-hud"
-            className="flex items-center gap-1.5 px-2 py-0.5 bg-[#150e0c] border border-[#c8963e]/70"
+            className="flex items-center gap-1.5"
             title={`Savitri's Lantern: ${lantern.label}`}
           >
             <Flame
@@ -105,23 +99,15 @@ export default function CholaBrassHud({
             />
             <div className="leading-none">
               <div className="font-display font-bold text-[10px] tracking-[0.14em] text-[#f2c45a]">
-                CH {chamberId}/{CHAMBERS.length}
-              </div>
-              <div
-                className="text-[8px] tracking-wider uppercase"
-                style={{ color: lantern.flameColor }}
-              >
-                {lantern.isEclipsedByRage ? 'रौद्र ECLIPSED' : 'LANTERN'}
+                {chamberId}/{CHAMBERS.length}
               </div>
             </div>
           </div>
 
           {/* Carved Chola-Brass Prana (Vitality) Bar */}
           <div className="flex items-center gap-1.5">
-            <span className="font-display font-bold text-[#e6ba63] text-[10px] tracking-wider">
-              PRANA
-            </span>
-            <div className="w-28 sm:w-32 h-3 bg-[#1a0a0d] border border-[#c8963e]/80 relative overflow-hidden">
+            <div role="progressbar" aria-label="Health" aria-valuenow={playerHp} aria-valuemax={playerMaxHp}
+              className="w-28 sm:w-40 h-2.5 bg-[#2b1115] relative overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-[#7e111b] via-[#be1e2d] to-[#ea4c3b]"
                 style={{ width: `${hpPct}%` }}
@@ -141,10 +127,9 @@ export default function CholaBrassHud({
           {/* 4 Rudraksha Tapas Focus Beads (Heavy Attack Orbs) */}
           <div
             data-testid="rudraksha-focus-beads"
-            className="flex items-center gap-1 px-1.5 py-0.5 bg-[#140f0c] border border-[#c8963e]/55"
+            className="flex items-center gap-1 px-1.5 py-0.5"
             title={`Tapas Rudraksha Focus Beads (${focusOrbs}/4) — Spend on [K] Heavy Unleash`}
           >
-            <span className="text-[9px] font-display font-bold text-[#d4a548] mr-0.5">TAPAS</span>
             {[0, 1, 2, 3].map((idx) => {
               const lit = idx < focusOrbs;
               return (
@@ -163,8 +148,9 @@ export default function CholaBrassHud({
 
         {/* Row 2: Secondary Brass Gauges (Stamina & Astra) + Active Susanoo Seal Banner */}
         <div className="flex flex-wrap items-center gap-3 text-[10px]">
-          <div className="flex items-center gap-1.5" title="Stamina & Dash Charges [SPACE]">
-            <span className="text-[#c8963e] font-bold">STA</span>
+          <div role="progressbar" aria-label="Stamina" aria-valuenow={stamina} aria-valuemax={maxStamina}
+            className="flex items-center gap-1.5" title="Stamina & Dash Charges [SPACE]">
+            <span className="text-[#d8c89f]">Stamina</span>
             <div className="w-16 h-1.5 bg-[#1b140c] border border-[#c8963e]/55 overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-[#8f6824] via-[#d4a548] to-[#f7df99]"
@@ -173,8 +159,9 @@ export default function CholaBrassHud({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5" title="Astra Energy (Built in combat)">
-            <span className="text-[#c8963e] font-bold">ASTRA</span>
+          <div role="progressbar" aria-label="Astra energy" aria-valuenow={astraEnergy} aria-valuemax={maxAstraEnergy}
+            className="flex items-center gap-1.5" title="Astra Energy (Built in combat)">
+            <span className="text-[#d8c89f]">Astra</span>
             <div className="w-16 h-1.5 bg-[#1d1408] border border-[#c8963e]/65 overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-[#b87314] via-[#ebad34] to-[#fff0a8]"
@@ -282,7 +269,7 @@ export default function CholaBrassHud({
               e.currentTarget.blur();
               onTriggerAstra('agneyastra');
             }}
-            className={`px-1.5 py-1 border font-bold cursor-pointer ${
+            className={`flex items-center gap-1 px-1.5 py-1 border font-bold cursor-pointer ${
               activeUpasamharaZones.includes('agneyastra')
                 ? 'bg-[#28120c] border-[#ff6a22] text-[#fff8ea]'
                 : astraEnergy >= 35 && agneyastraCd <= 0
@@ -291,6 +278,7 @@ export default function CholaBrassHud({
             }`}
             title="Agneyastra [Q] (35 Astra)"
           >
+            <Flame aria-hidden="true" className="w-3 h-3 text-[#ff885c]" />
             [Q] {activeUpasamharaZones.includes('agneyastra') ? 'RECALL' : 'AGNI'}
           </button>
 
@@ -302,7 +290,7 @@ export default function CholaBrassHud({
               e.currentTarget.blur();
               onTriggerAstra('vayavyastra');
             }}
-            className={`px-1.5 py-1 border font-bold cursor-pointer ${
+            className={`flex items-center gap-1 px-1.5 py-1 border font-bold cursor-pointer ${
               activeUpasamharaZones.includes('vayavyastra')
                 ? 'bg-[#101c18] border-[#34d399] text-[#fff8ea]'
                 : astraEnergy >= 30 && vayavyastraCd <= 0
@@ -311,6 +299,7 @@ export default function CholaBrassHud({
             }`}
             title="Vayavyastra [E] (30 Astra)"
           >
+            <Wind aria-hidden="true" className="w-3 h-3 text-[#8fe0c0]" />
             [E] {activeUpasamharaZones.includes('vayavyastra') ? 'RECALL' : 'VAYU'}
           </button>
 

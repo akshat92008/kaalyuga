@@ -58,6 +58,17 @@ test('projectBakedBladePoseToArena falls back cleanly without NaN when 3D pose i
   assert.ok(sample.bladeLengthPx >= 20);
 });
 
+test('a foreshortened weapon keeps the actual projected blade tip', () => {
+  const sample = projectBakedBladePoseToArena(
+    { rootU: 0.5, rootV: 0.5, tipU: 0.54, tipV: 0.5, depthZ: 0.2, valid: true },
+    { drawX: 20, drawY: 10, drawW: 100, drawH: 100 },
+    { playerX: 70, playerY: 100, slashAngle: 0, progress: 0.28 }
+  );
+  assert.equal(sample.rootX, 70);
+  assert.equal(sample.tipX, 74);
+  assert.equal(sample.bladeLengthPx, 4);
+});
+
 test('writeSweptBladeRibbonBuffers builds smooth Catmull-Rom curved geometry and splits Back/Front depth cleanly', () => {
   const samples: ArenaBladeSample[] = [
     { rootX: 100, rootY: 120, tipX: 70, tipY: 70, midX: 85, midY: 95, depthZ: -0.6, angleRad: -2.1, bladeLengthPx: 58, progress: 0.2, ageSec: 0.12 },

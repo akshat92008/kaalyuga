@@ -478,28 +478,6 @@ function getSharedShadowStampCanvas(): HTMLCanvasElement | null {
   return cachedShadowStampCanvas;
 }
 
-let cachedSaffronFootStampCanvas: HTMLCanvasElement | null = null;
-
-function getSharedSaffronFootStampCanvas(): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') return null;
-  if (cachedSaffronFootStampCanvas) return cachedSaffronFootStampCanvas;
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
-  const sCtx = c.getContext('2d');
-  if (sCtx) {
-    const grad = sCtx.createRadialGradient(32, 32, 16, 32, 32, 30);
-    grad.addColorStop(0, 'rgba(255, 179, 71, 0)');
-    grad.addColorStop(0.55, 'rgba(255, 179, 71, 0.42)');
-    grad.addColorStop(0.82, 'rgba(255, 179, 71, 0.74)');
-    grad.addColorStop(1, 'rgba(255, 179, 71, 0)');
-    sCtx.fillStyle = grad;
-    sCtx.fillRect(0, 0, 64, 64);
-  }
-  cachedSaffronFootStampCanvas = c;
-  return cachedSaffronFootStampCanvas;
-}
-
 export function drawGrounded3DContactShadow(
   ctx: CanvasRenderingContext2D,
   params: {
@@ -508,8 +486,6 @@ export function drawGrounded3DContactShadow(
     baseRadius: number;
     elevationY: number;
     lightSourceX: number;
-    accentColor?: string;
-    isPlayer?: boolean;
   }
 ): void {
   const shadow = computeGroundedContactShadow(params);
@@ -540,24 +516,6 @@ export function drawGrounded3DContactShadow(
   const coreRy = shadow.aoCoreRadiusY * 1.18;
   ctx.drawImage(stamp, -coreRx, -coreRy, coreRx * 2, coreRy * 2);
   ctx.restore();
-
-  // 3. Subtle saffron (#ffb347) foot contact ring on floor Layer 2 for Rudra so player never loses center in 8-enemy swarms
-  const isRudraFootRing =
-    params.isPlayer ||
-    params.accentColor === '#ffb347' ||
-    params.accentColor === '#d4a548';
-  if (isRudraFootRing) {
-    const saffronStamp = getSharedSaffronFootStampCanvas();
-    if (saffronStamp) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = 0.58;
-      const ringRx = params.baseRadius * 1.48;
-      const ringRy = params.baseRadius * 0.68;
-      ctx.drawImage(saffronStamp, -ringRx, -ringRy, ringRx * 2, ringRy * 2);
-      ctx.restore();
-    }
-  }
 
   ctx.restore();
 }

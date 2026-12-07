@@ -1,5 +1,6 @@
 'use client';
 
+import { SPRITE_FRAME_BUDGET, SpriteFrameCache } from './spriteFrameCache';
 // ============================================================================
 // REAL-TIME 60FPS 3D BOSS RENDERER FOR DUNDUBHI & VRIKODARA (THREE.JS + FBX)
 // - Native skeleton-matched animations & native scale preservation:
@@ -262,10 +263,14 @@ function buildMutantInPlaceClip(
 }
 
 export class Boss3DRenderer {
+  public get cachedFrameBytes(): number {
+    return this.frameCache.retainedBytes;
+  }
+
   public canvas: HTMLCanvasElement;
   private readonly webglCanvas: HTMLCanvasElement;
   private readonly size: number;
-  private readonly frameCache = new Map<string, HTMLCanvasElement>();
+  private readonly frameCache = new SpriteFrameCache<HTMLCanvasElement>(SPRITE_FRAME_BUDGET.bosses);
   public isReady = false;
   public loadProgress = 0;
 
@@ -1801,7 +1806,7 @@ export class Boss3DRenderer {
           fCtx.fillStyle = 'rgba(255, 184, 71, 0.34)';
           fCtx.fillRect(0, 0, flashCanvas.width, flashCanvas.height);
           fCtx.globalCompositeOperation = 'source-over';
-          this.frameCache.set(frameKey, flashCanvas);
+          this.frameCache.set(frameKey, flashCanvas, flashCanvas);
           this.canvas = flashCanvas;
           rig.mixer.update(dt);
           return true;
@@ -1968,11 +1973,7 @@ export class Boss3DRenderer {
       cacheFrame: false,
     });
     this.canvas = baked;
-    if (this.frameCache.size > 96) {
-      const oldest = this.frameCache.keys().next().value;
-      if (oldest) this.frameCache.delete(oldest);
-    }
-    this.frameCache.set(frameKey, baked);
+    this.frameCache.set(frameKey, baked, baked);
     return true;
   }
 

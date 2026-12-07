@@ -1,6 +1,42 @@
 // The same UV convention is used for the swept weapon path and the cast:
 // u runs along the stroke, v=1 is its cutting edge.
 export const AGNI_PAINTERLY_GLSL = /* glsl */ `
+  vec4 paintAgniBladeWake(float u, float v, vec4 brush) {
+    // The hot spine follows the cutting head. The red film and detached
+    // cinders live in its wake and erode from the oldest pose forward.
+    float age = max(0.0, uTime - uDivineInkStart);
+    float flowing = u * 8.4 - age * 2.5 + v * 0.65;
+    float fold = sin(flowing * 3.14) * 0.5 + 0.5;
+    float grain = noise2(vec2(u * 20.0 - age * 3.0, v * 9.0));
+    float tail = smoothstep(0.025, 0.32, u);
+    float head = smoothstep(0.82, 0.99, u);
+    float breakup = smoothstep(uLife * 0.68 - 0.16, uLife * 0.68 + 0.14,
+      u * 0.52 + grain * 0.32);
+    float life = tail * breakup * (1.0 - smoothstep(0.28, 0.98, uLife)) * uOpacity;
+
+    float lowerEdge = mix(0.22 + fold * 0.17, 0.77, head);
+    float upperEdge = mix(0.79 + fold * 0.16, 1.01, head);
+    float innerEdge = mix(lowerEdge, upperEdge, 0.48 + grain * 0.16);
+    float body = smoothstep(lowerEdge - 0.022, lowerEdge + 0.012, v)
+      * (1.0 - smoothstep(upperEdge - 0.018, upperEdge + 0.021, v));
+    float ink = smoothstep(lowerEdge - 0.058, lowerEdge + 0.003, v)
+      * (1.0 - smoothstep(upperEdge + 0.005, upperEdge + 0.039, v));
+    float crest = 1.0 - smoothstep(0.011, 0.063, abs(v - innerEdge));
+    float bladeEdge = (1.0 - smoothstep(0.012, 0.067, abs(v - mix(innerEdge, 0.98, head)))) * head;
+    float drawn = brush.a * (1.0 - head) * (0.82 + grain * 0.18);
+    float alpha = max(max(body * 0.84, ink * 0.68), max(drawn, bladeEdge)) * life;
+
+    vec3 inkColor = vec3(0.12, 0.025, 0.041);
+    vec3 red = vec3(0.85, 0.107, 0.051);
+    vec3 gold = vec3(1.0, 0.66, 0.19);
+    vec3 ivory = vec3(1.0, 0.95, 0.73);
+    vec3 flame = mix(inkColor, red, body);
+    flame = mix(flame, gold, body * smoothstep(0.24, 0.69, v) * (0.47 + grain * 0.42));
+    flame = mix(flame, ivory, max(crest * 0.95, bladeEdge));
+    flame = mix(flame, brush.rgb, drawn * 0.82);
+    return vec4(flame * alpha, alpha);
+  }
+
   vec4 paintAgni(float u, float v) {
     float taper = smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.84, 1.0, u));
     float drift = uLife * 0.52;

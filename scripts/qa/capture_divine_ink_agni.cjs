@@ -1,9 +1,13 @@
 const fs = require('node:fs/promises');
 const { chromium } = require('playwright');
+const { captureGameFrame } = require('./captureGameFrame.cjs');
 async function main() {
   const dir = 'divine-ink-captures';
   await fs.mkdir(dir, { recursive: true });
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
   const report = [];
   try {
     for (const enabled of [false, true]) {
@@ -26,7 +30,7 @@ async function main() {
           await page.waitForFunction(() => window.__kaliyugaPhaseQA.vfxTelemetry?.divineInkReady === true, undefined, {timeout:30000});
           if (!atlasLoaded) throw Error('New atlas not loaded');
         } else if (atlasLoaded || await page.evaluate(() => window.__kaliyugaPhaseQA.vfxTelemetry?.divineInkReady)) throw Error('Opt-out failed');
-        await page.screenshot({path:dir+'/'+name+'-idle.png'});
+        await captureGameFrame(page, dir+'/'+name+'-idle.png');
         for (const [attack,key] of [['light','KeyJ'],['heavy','KeyK']]) {
           await page.waitForFunction(() => window.__kaliyugaPhaseQA.action === 'idle', undefined,{timeout:45000});
           const previous = await page.evaluate(() => {
@@ -39,10 +43,10 @@ async function main() {
             await page.keyboard.press(key);
             await page.waitForFunction(({attack,previous}) => window.__kaliyugaPhaseQAFixture.isWeaponFrameHeld() &&
               window.__kaliyugaPhaseQA.recentEvents.some(e=>e.name === 'weapon-'+attack+'-release' && e.meta === 'parashu' && e.frameTime > previous),{attack,previous},{timeout:45000});
-            await page.screenshot({path:dir+'/'+name+'-'+attack+'-contact.png'});
+            await captureGameFrame(page, dir+'/'+name+'-'+attack+'-contact.png');
           } finally { await page.evaluate(()=>window.__kaliyugaPhaseQAFixture.resumeWeaponCapture()); }
           await page.waitForTimeout(85);
-          await page.screenshot({path:dir+'/'+name+'-'+attack+'-wake.png'});
+          await captureGameFrame(page, dir+'/'+name+'-'+attack+'-wake.png');
           report.push({name,attack,atlasLoaded,impact:await page.evaluate(()=>window.__kaliyugaPhaseQA.combatImpact)});
         }
         const telemetry = await page.evaluate(() => window.__kaliyugaPhaseQA.vfxTelemetry);
@@ -52,7 +56,7 @@ async function main() {
         if(errors.length) throw Error(errors.join('\n'));
       } catch(e) {
         report.push({name,error:String(e),errors,atlasLoaded});
-        await page.screenshot({path:dir+'/'+name+'-failure.png'}).catch(()=>{});
+        await captureGameFrame(page, dir+'/'+name+'-failure.png').catch(()=>{});
         throw e;
       } finally {
         await page.close();
