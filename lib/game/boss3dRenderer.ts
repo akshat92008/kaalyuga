@@ -102,10 +102,10 @@ export function resolveBossPbrMaterialConfig(opts: BossPbrMaterialMaps) {
 }
 
 export function createBossPbrMaterial(
-  opts: BossPbrMaterialMaps & { rimColorHex?: number; rimStrength?: number }
+  opts: BossPbrMaterialMaps & { rimColorHex?: number; rimStrength?: number; rimPower?: number; brightnessLift?: number }
 ): THREE.MeshToonMaterial {
   // Unified bright Rudra-parity anime vibrancy lift so ALL bosses pop crisply
-  const liftedMap = liftTextureToAnimeVibrancy(opts.map || null, 1.24, 1.18);
+  const liftedMap = liftTextureToAnimeVibrancy(opts.map || null, opts.brightnessLift ?? 1.24, 1.18);
   if (liftedMap) liftedMap.userData.animeLifted = true;
   const mat = createDemonSlayerCelMaterial({
     map: liftedMap,
@@ -114,7 +114,7 @@ export function createBossPbrMaterial(
     emissiveIntensity: Math.max(0.28, opts.emissiveIntensity ?? 0.30),
     rimColorHex: opts.rimColorHex ?? 0xffe4b8,
     rimStrength: Math.max(0.38, opts.rimStrength ?? 0.42),
-    rimPower: 2.75,
+    rimPower: opts.rimPower ?? 2.75,
     shadowTintStrength: 0.0,
     useDemonContrastRamp: false,
   });
@@ -672,10 +672,13 @@ export class Boss3DRenderer {
         fallbackRoughness: 0.84,
         fallbackMetalness: 0.14,
         normalScale: 0.35,
-        emissiveHex: 0x362a20,
-        emissiveIntensity: 0.34,
-        rimColorHex: 0xffd27d,
-        rimStrength: 0.46,
+        colorHex: 0xfff2e8,
+        emissiveHex: 0x3b1612,
+        emissiveIntensity: 0.30,
+        rimColorHex: 0xff3b1f,
+        rimStrength: 0.86,
+        rimPower: 2.1,
+        brightnessLift: 1.18,
       });
       dundubhiMaterials.push(dunCharMat);
 
@@ -691,9 +694,9 @@ export class Boss3DRenderer {
         });
       }
       applyHadesCelShadingToHierarchy(dundubhiGroup, {
-        rimColor: 0xffd27d,
-        rimIntensity: 0.44,
-        emissiveTint: 0x362a20,
+        rimColor: 0xff3b1f,
+        rimIntensity: 0.86,
+        emissiveTint: 0x3b1612,
         emissiveStrength: 0.30,
         attachInkOutline: true,
         outlineRatio: 0.0058,
@@ -1864,8 +1867,11 @@ export class Boss3DRenderer {
     );
 
     // Clean 2D anime phase-tuned edge highlight + crisp hit flash
+    const isDundubhi = params.kind === 'dundubhi';
     const phaseRimHex =
-      params.isParrying
+      isDundubhi && !params.isParrying
+        ? (params.phase >= 2 ? 0xff1f14 : 0xff451f)
+        : params.isParrying
         ? 0xffe082
         : params.phase === 3
           ? 0xffb4a2
@@ -1873,7 +1879,7 @@ export class Boss3DRenderer {
             ? 0xffcba4
             : 0xffe4b8;
     const phaseRimStrength =
-      params.isParrying ? 0.48 : params.aiState === 'attack' || params.aiState === 'windup' ? 0.38 : 0.28;
+      params.isParrying ? 0.48 : isDundubhi ? (params.phase >= 2 ? 1.12 : 0.84) : params.aiState === 'attack' || params.aiState === 'windup' ? 0.38 : 0.28;
 
     if (params.isParrying) {
       this.rimLight.color.setHex(0xffe082);
@@ -1890,7 +1896,7 @@ export class Boss3DRenderer {
     // Purple-Crimson Blood Demon Art dramatic upward floor under-lighting (zero cyan on Dundubhi!)
     const bossUnderHex =
       params.kind === 'dundubhi'
-        ? 0xa855f7
+        ? 0xc51b32
         : params.kind === 'vrikodara'
           ? 0xff1f5a
           : params.kind === 'semi_boss'
@@ -1914,9 +1920,9 @@ export class Boss3DRenderer {
     setCelHitFlash(
       rig.materials,
       params.isHitFlash,
-      params.isParrying ? 0x362a16 : 0x262220,
-      params.isParrying ? 0.28 : 0.24,
-      0xffd86b
+      params.isParrying ? 0x362a16 : isDundubhi ? (params.phase >= 2 ? 0x621614 : 0x3b1612) : 0x262220,
+      params.isParrying ? 0.28 : isDundubhi ? (params.phase >= 2 ? 0.56 : 0.30) : 0.24,
+      isDundubhi ? 0xfff6d6 : 0xffd86b
     );
 
     for (const wMat of rig.weaponMaterials) {
@@ -1944,9 +1950,7 @@ export class Boss3DRenderer {
     this.renderer.render(this.scene, this.camera);
     const bossRimHex =
       params.kind === 'dundubhi'
-        ? params.phase >= 2
-          ? 0xfdba74
-          : 0xffe4b8
+        ? phaseRimHex
         : params.kind === 'semi_boss'
           ? 0xfecdd3
           : phaseRimHex;

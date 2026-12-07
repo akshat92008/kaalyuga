@@ -382,7 +382,7 @@ export function getSharedStudioWebGLRenderer(size: number): THREE.WebGLRenderer 
       sharedStudioWebGLRenderer.setPixelRatio(1);
       sharedStudioWebGLRenderer.outputColorSpace = THREE.SRGBColorSpace;
       sharedStudioWebGLRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-      sharedStudioWebGLRenderer.toneMappingExposure = 1.24;
+      sharedStudioWebGLRenderer.toneMappingExposure = 1.2;
       sharedStudioWebGLRenderer.shadowMap.enabled = false;
       sharedStudioWebGLRenderer.setClearColor(0x000000, 0);
       cachedIsSoftwareWebGL = null;
@@ -410,18 +410,18 @@ export function setupSharedStudioLightingRig(
   scene: THREE.Scene,
   distanceScale = 1.0
 ): SharedStudioRigLights {
-  const ambient = new THREE.HemisphereLight(0xdce6ff, 0x5c4a3e, 1.36);
+  const ambient = new THREE.HemisphereLight(0xa3b8ff, 0x3b2218, 1.25);
   scene.add(ambient);
 
-  const keyLight = new THREE.DirectionalLight(0xfff4e0, 2.25);
+  const keyLight = new THREE.DirectionalLight(0xffe1b8, 2.35);
   keyLight.position.set(3.0 * distanceScale, 5.2 * distanceScale, 4.0 * distanceScale);
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xc2d4f2, 0.78);
+  const fillLight = new THREE.DirectionalLight(0xc2d4f2, 0.28);
   fillLight.position.set(-3.2 * distanceScale, 2.4 * distanceScale, 2.0 * distanceScale);
   scene.add(fillLight);
 
-  const rimLight = new THREE.DirectionalLight(0xffe8c2, 1.05);
+  const rimLight = new THREE.DirectionalLight(0xff722c, 1.35);
   rimLight.position.set(0.0, 3.6 * distanceScale, -3.8 * distanceScale);
   scene.add(rimLight);
 
@@ -480,9 +480,9 @@ export function applyHadesCelShadingToHierarchy(
   }
 ): void {
   const rimHex = options?.rimColor ?? 0xffe4b8;
-  const rimStr = Math.min(0.42, Math.max(0.18, options?.rimIntensity ?? 0.30));
+  const rimStr = Math.min(1.12, Math.max(0.18, options?.rimIntensity ?? 0.30));
   const emissiveHex = options?.emissiveTint ?? 0x262220;
-  const emissiveStr = Math.min(0.30, Math.max(0.18, options?.emissiveStrength ?? 0.24));
+  const emissiveStr = Math.min(0.56, Math.max(0.18, options?.emissiveStrength ?? 0.24));
 
   root.traverse((child) => {
     if (!(child as THREE.Mesh).isMesh || child.userData?.isInkOutline) return;

@@ -427,17 +427,17 @@ export class Rudra3DRenderer {
 
         this.standingHipY = extractStandingHipY(baseGroup);
 
-        const liftedDiffuse = liftTextureToAnimeVibrancy(diffuseMap, 1.18, 1.12);
+        const liftedDiffuse = liftTextureToAnimeVibrancy(diffuseMap, 1.18, 1.22);
         if (liftedDiffuse) liftedDiffuse.userData.animeLifted = true;
 
         const mat = createDemonSlayerCelMaterial({
           map: liftedDiffuse,
-          tintHex: liftedDiffuse ? 0xffffff : 0xd94838,
-          emissiveHex: 0x262220,
-          emissiveIntensity: 0.24,
-          rimColorHex: 0xffe4b8,
-          rimStrength: 0.28,
-          rimPower: 3.1,
+          tintHex: liftedDiffuse ? 0xfff8ef : 0xd94838,
+          emissiveHex: 0x3b2419,
+          emissiveIntensity: 0.32,
+          rimColorHex: 0xffa94d,
+          rimStrength: 0.68,
+          rimPower: 2.3,
         });
         this.celMaterials.push(mat);
 
@@ -466,16 +466,16 @@ export class Rudra3DRenderer {
           baseGroup.getObjectByName('mixamorigRightHand') ||
           baseGroup.getObjectByName('RightHand');
         if (rightHand && weaponGroup) {
-          const liftedWepMap = liftTextureToAnimeVibrancy(weaponDiffuseMap, 1.16, 1.12);
+          const liftedWepMap = liftTextureToAnimeVibrancy(weaponDiffuseMap, 1.20, 1.22);
           if (liftedWepMap) liftedWepMap.userData.animeLifted = true;
           const wepMat = createDemonSlayerCelMaterial({
             map: liftedWepMap,
-            tintHex: liftedWepMap ? 0xffffff : 0xc97b3e,
-            emissiveHex: 0x28201c,
-            emissiveIntensity: 0.22,
-            rimColorHex: 0xffe0a8,
-            rimStrength: 0.32,
-            rimPower: 3.0,
+            tintHex: liftedWepMap ? 0xffeede : 0xc97b3e,
+            emissiveHex: 0x482014,
+            emissiveIntensity: 0.34,
+            rimColorHex: 0xff8b24,
+            rimStrength: 0.85,
+            rimPower: 2.0,
           });
           this.celMaterials.push(wepMat);
           weaponGroup.traverse((c) => {
@@ -524,10 +524,10 @@ export class Rudra3DRenderer {
         }
 
         applyHadesCelShadingToHierarchy(baseGroup, {
-          rimColor: 0xffe4b8,
-          rimIntensity: 0.28,
-          emissiveTint: 0x262220,
-          emissiveStrength: 0.24,
+          rimColor: 0xffa94d,
+          rimIntensity: 0.68,
+          emissiveTint: 0x3b2419,
+          emissiveStrength: 0.32,
           outlineRatio: 0.0048,
         });
 
@@ -875,13 +875,13 @@ export class Rudra3DRenderer {
     if (this.celMaterials.length > 0) {
       setCelRimStyle(
         this.celMaterials,
-        activeBoost > 0 ? stanceRimHex : 0xffe4b8,
-        activeBoost > 0 ? 0.40 + activeBoost * 0.34 : 0.28
+        activeBoost > 0 ? stanceRimHex : 0xffa94d,
+        activeBoost > 0 ? 0.65 + activeBoost * 0.30 : 0.65
       );
       setCelUnderGlow(this.celMaterials, stanceGlowHex, activeBoost * 0.58);
     }
     if (this.studioRimLight) {
-      this.studioRimLight.color.setHex(activeBoost > 0 ? stanceRimHex : 0xffe8c2);
+      this.studioRimLight.color.setHex(activeBoost > 0 ? stanceRimHex : 0xff722c);
       this.studioRimLight.intensity = susanooActive ? 1.55 : activeBoost > 0 ? 1.38 : 1.05;
     }
     if (this.parashuAuraMat) {
