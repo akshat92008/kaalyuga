@@ -13,12 +13,15 @@ import {
   setupSharedStudioLightingRig,
 } from './hadesSpriteBaker';
 import {
+  attachSumiInkOutlines,
   createDemonSlayerCelMaterial,
   createParashuFlameSheathGroup,
   liftTextureToAnimeVibrancy,
+  setCelBounceTint,
   setCelRimStyle,
   setCelUnderGlow,
 } from './demonSlayerShader';
+import { MATERIAL_PROFILES } from './artDirection';
 import { loadFbxCached, simplifyBufferGeometry } from './meshSimplifier';
 import {
   computeCameraFootAnchorRatio,
@@ -67,6 +70,8 @@ export interface RudraRenderInput {
     activeEnd: number;
   };
   susanooActive?: boolean;
+  envBounceHex?: number;
+  envBounceStrength?: number;
 }
 
 export function isNormalizedRudraActionState(state: RudraAnimState): boolean {
@@ -314,6 +319,8 @@ export class Rudra3DRenderer {
   private bladeRootAnchor: THREE.Object3D | null = null;
   private bladeTipAnchor: THREE.Object3D | null = null;
   private torsoDepthAnchor: THREE.Object3D | null = null;
+  private stanceSpineBone: THREE.Object3D | null = null;
+  private stanceWeaponSocket: THREE.Object3D | null = null;
   private readonly _vRoot = new THREE.Vector3();
   private readonly _vTip = new THREE.Vector3();
   private readonly _vTorso = new THREE.Vector3();
@@ -339,10 +346,10 @@ export class Rudra3DRenderer {
     this.wrapper = new THREE.Group();
     this.scene.add(this.wrapper);
 
-    // Tightened Demon Slayer camera framing so Rudra's face, armor, and Parashu fill the frame crisply
-    this.camera = new THREE.PerspectiveCamera(33, 1, 0.1, 100);
-    this.camera.position.set(0, 1.90, 3.92);
-    this.camera.lookAt(0, 0.78, 0);
+    // Tightened Demon Slayer camera framing so Rudra's face, bronze armor, and Parashu fill the 384px frame crisply
+    this.camera = new THREE.PerspectiveCamera(31, 1, 0.1, 100);
+    this.camera.position.set(0, 1.82, 3.58);
+    this.camera.lookAt(0, 0.76, 0);
     this.footAnchorRatio = computeCameraFootAnchorRatio(this.camera, 0);
 
     // Unified Demon Slayer Studio Key / Fill / Rim Rig with clean sunlit ivory anime rim
@@ -427,17 +434,17 @@ export class Rudra3DRenderer {
 
         this.standingHipY = extractStandingHipY(baseGroup);
 
-        const liftedDiffuse = liftTextureToAnimeVibrancy(diffuseMap, 1.18, 1.22);
+        const liftedDiffuse = liftTextureToAnimeVibrancy(diffuseMap, 1.22, 1.24);
         if (liftedDiffuse) liftedDiffuse.userData.animeLifted = true;
 
         const mat = createDemonSlayerCelMaterial({
           map: liftedDiffuse,
-          tintHex: liftedDiffuse ? 0xfff8ef : 0xd94838,
-          emissiveHex: 0x3b2419,
-          emissiveIntensity: 0.32,
+          tintHex: liftedDiffuse ? MATERIAL_PROFILES.skin.tintHex : 0xd94838,
+          emissiveHex: MATERIAL_PROFILES.skin.emissiveHex,
+          emissiveIntensity: MATERIAL_PROFILES.skin.emissiveIntensity,
           rimColorHex: 0xffa94d,
-          rimStrength: 0.68,
-          rimPower: 2.3,
+          rimStrength: 0.72,
+          rimPower: 2.15,
         });
         this.celMaterials.push(mat);
 
@@ -470,12 +477,12 @@ export class Rudra3DRenderer {
           if (liftedWepMap) liftedWepMap.userData.animeLifted = true;
           const wepMat = createDemonSlayerCelMaterial({
             map: liftedWepMap,
-            tintHex: liftedWepMap ? 0xffeede : 0xc97b3e,
-            emissiveHex: 0x482014,
-            emissiveIntensity: 0.34,
-            rimColorHex: 0xff8b24,
-            rimStrength: 0.85,
-            rimPower: 2.0,
+            tintHex: liftedWepMap ? MATERIAL_PROFILES.antique_bronze.tintHex : 0xc97b3e,
+            emissiveHex: MATERIAL_PROFILES.antique_bronze.emissiveHex,
+            emissiveIntensity: 0.32,
+            rimColorHex: MATERIAL_PROFILES.antique_bronze.rimColorHex,
+            rimStrength: MATERIAL_PROFILES.antique_bronze.rimStrength,
+            rimPower: MATERIAL_PROFILES.antique_bronze.rimPower,
           });
           this.celMaterials.push(wepMat);
           weaponGroup.traverse((c) => {
@@ -520,16 +527,16 @@ export class Rudra3DRenderer {
             this.parashuAuraMat = sheathMesh.material;
           }
           weaponSocket.add(flameSheath);
+          this.stanceWeaponSocket = weaponSocket;
           rightHand.add(weaponSocket);
         }
 
-        applyHadesCelShadingToHierarchy(baseGroup, {
-          rimColor: 0xffa94d,
-          rimIntensity: 0.68,
-          emissiveTint: 0x3b2419,
-          emissiveStrength: 0.32,
-          outlineRatio: 0.0048,
-        });
+        this.stanceSpineBone =
+          baseGroup.getObjectByName('mixamorigSpine1') ||
+          baseGroup.getObjectByName('Spine1') ||
+          null;
+
+        attachSumiInkOutlines(baseGroup, 0.0068, 0x080509);
 
         const torsoAnchor = new THREE.Object3D();
         torsoAnchor.position.set(0, 0.84, 0);
@@ -751,7 +758,9 @@ export class Rudra3DRenderer {
       facingAngle,
       input.isHurt,
       input.stance,
-      Boolean(input.susanooActive)
+      Boolean(input.susanooActive),
+      input.envBounceHex,
+      input.envBounceStrength
     );
     if (baked) {
       if (this.blendDurationSec > 0 && this.blendFromCanvas && this.blendOutCanvas) {
@@ -785,7 +794,9 @@ export class Rudra3DRenderer {
     facingAngleRad: number,
     hitFlash = false,
     stance = 'smash',
-    susanooActive = false
+    susanooActive = false,
+    envBounceHex = 0xff7a30,
+    envBounceStrength = 0
   ): HTMLCanvasElement | null {
     if (!this.isReady || !this.model || !this.mixer) return null;
 
@@ -819,7 +830,9 @@ export class Rudra3DRenderer {
         ? stance
         : 'base';
     const flashTag = hitFlash ? 'flash' : 'norm';
-    const cacheKey = `rudra:${state}:${stanceTag}:y${yawIndex}:f${stepIndex}:${flashTag}`;
+    const bounceBucket = envBounceStrength > 0.2 ? 1 : 0;
+    const bounceTag = bounceBucket > 0 ? `:b${(envBounceHex >>> 0).toString(16)}` : '';
+    const cacheKey = `rudra:${state}:${stanceTag}:y${yawIndex}:f${stepIndex}:${flashTag}${bounceTag}`;
 
     const cached = this.frameCache.get(cacheKey);
     if (cached) {
@@ -879,6 +892,11 @@ export class Rudra3DRenderer {
         activeBoost > 0 ? 0.65 + activeBoost * 0.30 : 0.65
       );
       setCelUnderGlow(this.celMaterials, stanceGlowHex, activeBoost * 0.58);
+      setCelBounceTint(
+        this.celMaterials,
+        envBounceHex,
+        bounceBucket > 0 ? Math.min(0.42, envBounceStrength * 0.38) : 0.08
+      );
     }
     if (this.studioRimLight) {
       this.studioRimLight.color.setHex(activeBoost > 0 ? stanceRimHex : 0xff722c);
@@ -906,6 +924,34 @@ export class Rudra3DRenderer {
 
     this.wrapper.rotation.y = Math.PI * 0.5 - quantizedYaw;
     this.wrapper.rotation.x = 0;
+    this.wrapper.rotation.z = 0;
+    this.wrapper.position.y = 0;
+
+    // Distinct anime stance silhouette separation (cached cleanly per stance key!)
+    if (!susanooActive && !isAttack && state !== 'hurt') {
+      if (isThrust) {
+        // Vajra: low coiled thunderclap dash-crouch
+        this.wrapper.position.y = -0.065;
+        this.wrapper.rotation.x = 0.14;
+      } else if (isPillar) {
+        // Vayu: open sweeping gale posture
+        this.wrapper.rotation.y += 0.18;
+      } else if (isWater) {
+        // Varuna: flowing diagonal wave poise
+        this.wrapper.rotation.z = -0.055;
+      } else {
+        // Agni smash: resolute grounded incline
+        this.wrapper.rotation.x = 0.05;
+      }
+    }
+    if (this.stanceWeaponSocket) {
+      this.stanceWeaponSocket.rotation.set(
+        isThrust ? 0.24 : isPillar ? -0.18 : 0,
+        isPillar ? 0.28 : 0,
+        isThrust ? -0.26 : 0
+      );
+    }
+    void this.stanceSpineBone;
 
     const bakedPose = this.projectBladePose();
 

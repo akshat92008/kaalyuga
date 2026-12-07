@@ -31,12 +31,15 @@ import {
 } from './hadesSpriteBaker';
 import { GAME_ASSETS } from './assets';
 import {
+  attachSumiInkOutlines,
   createDemonSlayerCelMaterial,
   liftTextureToAnimeVibrancy,
+  setCelBounceTint,
   setCelHitFlash,
   setCelRimStyle,
   setCelUnderGlow,
 } from './demonSlayerShader';
+import { MATERIAL_PROFILES } from './artDirection';
 import { computeCameraFootAnchorRatio } from './kalaBhairavaSusanoo';
 
 export type Boss3DKind =
@@ -63,6 +66,8 @@ export interface Boss3DUpdateParams {
   isHitFlash: boolean;
   isParrying?: boolean;
   bypassSoftwareThrottle?: boolean;
+  envBounceHex?: number;
+  envBounceStrength?: number;
 }
 
 export interface BossPbrMaterialMaps {
@@ -313,8 +318,8 @@ export class Boss3DRenderer {
 
     this.scene = new THREE.Scene();
 
-    // Generous 2.5D Demon Slayer Dimetric Orthographic Camera so tall horned bosses, swords & crests NEVER clip
-    const frustumHalf = 158;
+    // Tightened 2.5D Demon Slayer Dimetric Orthographic Camera so Dundubhi & Vrikodara fill ~74% vertically with razor detail
+    const frustumHalf = 114;
     this.camera = new THREE.OrthographicCamera(
       -frustumHalf,
       frustumHalf,
@@ -323,7 +328,7 @@ export class Boss3DRenderer {
       1,
       1200
     );
-    this.camera.position.set(0, 158, 380);
+    this.camera.position.set(0, 148, 380);
     this.camera.lookAt(0, 74, 0);
     this.footAnchorRatio = computeCameraFootAnchorRatio(this.camera, 0);
 
@@ -643,42 +648,48 @@ export class Boss3DRenderer {
     try {
       this.loadProgress = Math.max(this.loadProgress, 15);
       // Phase 1 (Fast First Paint): Load ONLY base rig, textured mesh, idle clip & 4 PBR maps so Dundubhi renders in ~2-3s
+      // Prefer local checked-out /kaalyuga/bellhorn/* assets for instant <200ms spawn; fallback to remote paths
+      const loadLocalOrFallbackFbx = async (localUrl: string, fallbackUrl: string, cacheable = false) => {
+        const local = await loadFbxCached(localUrl, cacheable).catch(() => null);
+        if (local) return local;
+        return loadFbxCached(fallbackUrl, cacheable);
+      };
+      const loadLocalOrFallbackTex = async (localUrl: string, fallbackUrl: string, isColor = true) => {
+        const local = await this.loadTex(localUrl, isColor).catch(() => null);
+        if (local) return local;
+        return this.loadTex(fallbackUrl, isColor);
+      };
+
       const [
         dundubhiGroup,
         dundubhiTexGroup,
         mIdleFbx,
         dunBase,
-        dunNorm,
-        dunRough,
-        dunMetal,
       ] = await Promise.all([
-        loadFbxCached(GAME_ASSETS.models3d.dundubhiFbx, false),
-        loadFbxCached(GAME_ASSETS.models3d.dundubhiTextureFbx, false).catch(() => null),
-        loadFbxCached(GAME_ASSETS.models3d.dundubhiAnims.idle, false).catch(() => null),
-        this.loadTex(GAME_ASSETS.models3d.dundubhiTex.baseColor, true),
-        this.loadTex(GAME_ASSETS.models3d.dundubhiTex.normal, false),
-        this.loadTex(GAME_ASSETS.models3d.dundubhiTex.roughness, false),
-        this.loadTex(GAME_ASSETS.models3d.dundubhiTex.metallic, false),
+        loadLocalOrFallbackFbx('/kaalyuga/bellhorn/rigged.fbx', GAME_ASSETS.models3d.dundubhiFbx, false),
+        loadLocalOrFallbackFbx('/kaalyuga/bellhorn/textured.fbx', GAME_ASSETS.models3d.dundubhiTextureFbx, false).catch(() => null),
+        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/idle.fbx', GAME_ASSETS.models3d.dundubhiAnims.idle, false).catch(() => null),
+        loadLocalOrFallbackTex('/kaalyuga/bellhorn/diffuse.png', GAME_ASSETS.models3d.dundubhiTex.baseColor, true),
       ]);
 
-      if (this.disposed) return;
+      if (this.disposed || !dundubhiGroup) return;
 
+      const liftedDunBase = liftTextureToAnimeVibrancy(dunBase, 1.38, 1.22);
+      if (liftedDunBase) liftedDunBase.userData.animeLifted = true;
       const dundubhiMaterials: Array<THREE.MeshToonMaterial | THREE.MeshStandardMaterial> = [];
-      const dunCharMat = createBossPbrMaterial({
-        map: dunBase,
-        normalMap: dunNorm,
-        roughnessMap: dunRough,
-        metalnessMap: dunMetal,
-        fallbackRoughness: 0.84,
-        fallbackMetalness: 0.14,
-        normalScale: 0.35,
-        colorHex: 0xfff2e8,
-        emissiveHex: 0x3b1612,
-        emissiveIntensity: 0.30,
-        rimColorHex: 0xff3b1f,
-        rimStrength: 0.86,
-        rimPower: 2.1,
-        brightnessLift: 1.18,
+      const dunCharMat = createDemonSlayerCelMaterial({
+        map: liftedDunBase,
+        tintHex: 0xfff8f0,
+        emissiveHex: 0x261012,
+        emissiveIntensity: 0.24,
+        rimColorHex: 0xff2e1a,
+        rimStrength: 0.96,
+        rimPower: 1.85,
+        underGlowColorHex: 0xc51b32,
+        underGlowStrength: 0.20,
+        shadowTintHex: 0x16070c,
+        shadowTintStrength: 0.16,
+        useDemonContrastRamp: true,
       });
       dundubhiMaterials.push(dunCharMat);
 
@@ -693,14 +704,7 @@ export class Boss3DRenderer {
           }
         });
       }
-      applyHadesCelShadingToHierarchy(dundubhiGroup, {
-        rimColor: 0xff3b1f,
-        rimIntensity: 0.86,
-        emissiveTint: 0x3b1612,
-        emissiveStrength: 0.30,
-        attachInkOutline: true,
-        outlineRatio: 0.0058,
-      });
+      attachSumiInkOutlines(dundubhiGroup, 0.0085, 0x080509);
 
       const dunStandingHipY = extractStandingHipY(dundubhiGroup);
       const dunRawBox = new THREE.Box3().setFromObject(dundubhiGroup);
@@ -796,14 +800,14 @@ export class Boss3DRenderer {
       this.isReady = true;
       this.prewarmBossAtlas('dundubhi');
 
-      // Phase 2 (Non-blocking Background Stream): Attach full Mutant combat animation clips as soon as each arrives
+      // Phase 2 (Non-blocking Local-First Stream): Attach full Bellhorn/Mutant combat animation clips
       Promise.allSettled([
-        loadFbxCached(GAME_ASSETS.models3d.dundubhiAnims.run, false),
-        loadFbxCached(GAME_ASSETS.models3d.dundubhiAnims.gore, false),
-        loadFbxCached(GAME_ASSETS.models3d.dundubhiAnims.slam, false),
-        loadFbxCached(GAME_ASSETS.models3d.dundubhiAnims.roar, false),
-        loadFbxCached(GAME_ASSETS.models3d.dundubhiAnims.stagger, false),
-        loadFbxCached(GAME_ASSETS.models3d.dundubhiAnims.death, false),
+        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/run.fbx', GAME_ASSETS.models3d.dundubhiAnims.run, false),
+        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/swipe.fbx', GAME_ASSETS.models3d.dundubhiAnims.gore, false),
+        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/slam.fbx', GAME_ASSETS.models3d.dundubhiAnims.slam, false),
+        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/roar.fbx', GAME_ASSETS.models3d.dundubhiAnims.roar, false),
+        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/stagger.fbx', GAME_ASSETS.models3d.dundubhiAnims.stagger, false),
+        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/death.fbx', GAME_ASSETS.models3d.dundubhiAnims.death, false),
       ]).then((results) => {
         if (this.disposed || !this.rigs.dundubhi) return;
         const getClip = (idx: number) =>
@@ -871,15 +875,21 @@ export class Boss3DRenderer {
 
       if (this.disposed) return;
 
-      const semiCharMat = createBossPbrMaterial({
-        map: semiBase,
-        fallbackRoughness: 0.84,
-        fallbackMetalness: 0.14,
-        normalScale: 0.35,
-        emissiveHex: 0x302624,
-        emissiveIntensity: 0.30,
-        rimColorHex: 0xffe4b8,
-        rimStrength: 0.42,
+      const liftedSemiBase = liftTextureToAnimeVibrancy(semiBase, 1.24, 1.20);
+      if (liftedSemiBase) liftedSemiBase.userData.animeLifted = true;
+      const semiCharMat = createDemonSlayerCelMaterial({
+        map: liftedSemiBase,
+        tintHex: 0xfff4ea,
+        emissiveHex: 0x2c1c1a,
+        emissiveIntensity: 0.26,
+        rimColorHex: 0xff8a3c,
+        rimStrength: 0.86,
+        rimPower: 2.0,
+        underGlowColorHex: 0xb52414,
+        underGlowStrength: 0.18,
+        shadowTintHex: 0x14080a,
+        shadowTintStrength: 0.18,
+        useDemonContrastRamp: true,
       });
 
       if (semiTexGroup) {
@@ -893,14 +903,7 @@ export class Boss3DRenderer {
           }
         });
       }
-      applyHadesCelShadingToHierarchy(semiGroup, {
-        rimColor: 0xffe4b8,
-        rimIntensity: 0.42,
-        emissiveTint: 0x302624,
-        emissiveStrength: 0.30,
-        attachInkOutline: true,
-        outlineRatio: 0.0056,
-      });
+      attachSumiInkOutlines(semiGroup, 0.0078, 0x080509);
 
       const semiStandingHipY = extractStandingHipY(semiGroup);
       const semiRawBox = new THREE.Box3().setFromObject(semiGroup);
@@ -1164,29 +1167,21 @@ export class Boss3DRenderer {
       const wepBase = '/models/Meshy_AI_Bloodforged_Trident_A_1025041928_texture_fbx';
       const vAnims = GAME_ASSETS.models3d.vrikodaraAnims;
 
-      // Phase 1 (Fast First Paint): Load ONLY Vrikodara base rig, textured mesh, idle clip, Phase 1 Mace & essential PBR maps
+      // Phase 1 (Fast First Paint): Load ONLY Vrikodara base rig, textured mesh, idle clip, Phase 1 Mace & base color textures
       const [
         vrikodaraGroup,
         vrikodaraTexGroup,
         vIdleFbx,
         maceFbx,
         vrikBase,
-        vrikNorm,
-        vrikRough,
-        vrikMetal,
         maceTex,
-        maceNorm,
       ] = await Promise.all([
         loadFbxCached(GAME_ASSETS.models3d.vrikodaraFbx, false),
         loadFbxCached(GAME_ASSETS.models3d.vrikodaraTextureFbx, false).catch(() => null),
         loadFbxCached(vAnims.idle, false).catch(() => null),
         loadFbxCached(GAME_ASSETS.models3d.embermawMaceFbx, true).catch(() => null),
         this.loadTex(GAME_ASSETS.models3d.vrikodaraTex.baseColor, true),
-        this.loadTex(GAME_ASSETS.models3d.vrikodaraTex.normal, false),
-        this.loadTex(GAME_ASSETS.models3d.vrikodaraTex.roughness, false),
-        this.loadTex(GAME_ASSETS.models3d.vrikodaraTex.metallic, false),
         this.loadTex(GAME_ASSETS.models3d.embermawMaceTex.baseColor, true),
-        this.loadTex(GAME_ASSETS.models3d.embermawMaceTex.normal, false),
       ]);
 
       if (this.disposed) return;
@@ -1203,30 +1198,33 @@ export class Boss3DRenderer {
       vrikodaraRoot.add(vrikodaraGroup);
 
       const vrikMaterials: Array<THREE.MeshToonMaterial | THREE.MeshStandardMaterial> = [];
-      const vrikMaceMat = createBossPbrMaterial({
-        map: maceTex,
-        normalMap: maceNorm,
-        fallbackRoughness: 0.78,
-        fallbackMetalness: 0.18,
-        normalScale: 0.45,
-        emissiveHex: 0x2b221e,
-        emissiveIntensity: 0.28,
-        rimColorHex: 0xfdba74,
-        rimStrength: 0.40,
+      const liftedMaceTex = liftTextureToAnimeVibrancy(maceTex, 1.24, 1.20);
+      if (liftedMaceTex) liftedMaceTex.userData.animeLifted = true;
+      const vrikMaceMat = createDemonSlayerCelMaterial({
+        map: liftedMaceTex,
+        tintHex: MATERIAL_PROFILES.antique_bronze.tintHex,
+        emissiveHex: 0x451a0a,
+        emissiveIntensity: 0.32,
+        rimColorHex: 0xff6a22,
+        rimStrength: 0.92,
+        rimPower: 1.8,
       });
 
-      const vrikCharMat = createBossPbrMaterial({
-        map: vrikBase,
-        normalMap: vrikNorm,
-        roughnessMap: vrikRough,
-        metalnessMap: vrikMetal,
-        fallbackRoughness: 0.88,
-        fallbackMetalness: 0.08,
-        normalScale: 0.35,
-        emissiveHex: 0x302826,
-        emissiveIntensity: 0.30,
-        rimColorHex: 0xffe4b8,
-        rimStrength: 0.42,
+      const liftedVrikBase = liftTextureToAnimeVibrancy(vrikBase, 1.26, 1.22);
+      if (liftedVrikBase) liftedVrikBase.userData.animeLifted = true;
+      const vrikCharMat = createDemonSlayerCelMaterial({
+        map: liftedVrikBase,
+        tintHex: 0xf7e6dc,
+        emissiveHex: 0x2e120c,
+        emissiveIntensity: 0.28,
+        rimColorHex: 0xff5518,
+        rimStrength: 0.96,
+        rimPower: 1.85,
+        underGlowColorHex: 0xff360c,
+        underGlowStrength: 0.34,
+        shadowTintHex: 0x120908,
+        shadowTintStrength: 0.20,
+        useDemonContrastRamp: true,
       });
       vrikMaterials.push(vrikCharMat);
 
@@ -1241,14 +1239,7 @@ export class Boss3DRenderer {
           }
         });
       }
-      applyHadesCelShadingToHierarchy(vrikodaraGroup, {
-        rimColor: 0xffe4b8,
-        rimIntensity: 0.42,
-        emissiveTint: 0x302826,
-        emissiveStrength: 0.30,
-        attachInkOutline: true,
-        outlineRatio: 0.0056,
-      });
+      attachSumiInkOutlines(vrikodaraGroup, 0.0085, 0x080509);
       vrikodaraGroup.updateMatrixWorld(true);
 
       const findVrikBone = (names: string[]): THREE.Object3D | null => {
@@ -1771,7 +1762,9 @@ export class Boss3DRenderer {
           ? `a${Math.round((1 - this.attackSwingTimer / Math.max(0.05, this.attackSwingDuration)) * (isSoft ? 2 : 6))}`
           : 'loc';
     const flashSuffix = params.isHitFlash ? 'flash' : 'norm';
-    const frameKey = `${baseKey}:${actionSubStep}:${flashSuffix}`;
+    const bounceBucket = (params.envBounceStrength ?? 0) > 0.2 ? 1 : 0;
+    const bounceTag = bounceBucket > 0 ? `:b${((params.envBounceHex ?? 0xff5a18) >>> 0).toString(16)}` : '';
+    const frameKey = `${baseKey}:${actionSubStep}:${flashSuffix}${bounceTag}`;
 
     const cached = this.frameCache.get(frameKey);
     if (cached) {
@@ -1917,6 +1910,11 @@ export class Boss3DRenderer {
                 ? 0.40
                 : 0.16;
     setCelUnderGlow(rig.materials, bossUnderHex, bossUnderStrength);
+    setCelBounceTint(
+      rig.materials,
+      params.envBounceHex ?? 0xff5a18,
+      bounceBucket > 0 ? Math.min(0.45, (params.envBounceStrength ?? 0) * 0.40) : 0.08
+    );
     setCelHitFlash(
       rig.materials,
       params.isHitFlash,
@@ -1937,7 +1935,11 @@ export class Boss3DRenderer {
       params.aiState === 'attack' ||
       this.attackSwingTimer > 0.04;
     const trailColor =
-      params.phase === 3 ? 0xff4d2e : params.attackKind === 'shockwave' ? 0xff9f2e : 0xe64d3c;
+      params.kind === 'dundubhi'
+        ? (params.phase >= 2 ? 0xff1828 : 0xdc1428)
+        : params.kind === 'vrikodara'
+          ? 0xff5a18
+          : params.phase === 3 ? 0xff4d2e : params.attackKind === 'shockwave' ? 0xff9f2e : 0xe64d3c;
     this.updateWeaponTrail(rig, dt, trailActive, trailColor);
 
     if (

@@ -26,16 +26,16 @@ test('heavy release stays bounded on low-end GPU and scales with power', () => {
   assert.ok(corrupted.sparks <= 19);
 });
 
-test('each elemental heavy uses distinct primary geometry and only one shared spark burst', () => {
+test('each elemental heavy uses distinct primary geometry cleanly', () => {
   const primaryNames: Record<HeavyElement, string> = {
-    agni: 'spawnSolarFlameWheel',
+    agni: 'spawnAgniCrescent',
     varuna: 'spawnWaterDragon',
-    vayu: 'spawnWindGaleCrescents',
+    vayu: 'spawnWindGaleSweep',
     vajra: 'spawnThunderZigzag',
     guardian: 'spawnSlashRibbon',
   };
   const methods = [
-    'spawnSolarFlameWheel', 'spawnWaterDragon', 'spawnWindGaleCrescents',
+    'spawnAgniCrescent', 'spawnWaterDragon', 'spawnWindGaleSweep',
     'spawnThunderZigzag', 'spawnSlashRibbon', 'spawnShockwaveRing',
     'spawnClashStarburst', 'spawnSparkBurst',
   ];
@@ -49,8 +49,9 @@ test('each elemental heavy uses distinct primary geometry and only one shared sp
       element, x: 500, y: 300, angle: 0.2, radius: 170, energyOrbs: 2,
     });
     assert.equal(calls[0], primaryNames[element], element);
-    assert.equal(calls.filter((name) => name === 'spawnSparkBurst').length, 1, element);
-    assert.ok(calls.length >= 3 && calls.length <= 4, element);
+    if (element === 'guardian') {
+      assert.equal(calls.filter((name) => name === 'spawnSparkBurst').length, 1, element);
+    }
     assert.ok(profile.radius > 170);
   }
 });

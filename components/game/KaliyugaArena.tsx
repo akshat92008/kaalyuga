@@ -85,6 +85,11 @@ import {
 } from '@/lib/game/difficulty';
 import { Enemy3DRenderer, RegularEnemy3DKind } from '@/lib/game/enemy3dRenderer';
 import {
+  resolveChamberAtmosphere,
+  resolveSpriteBakeSize,
+  elementalPaletteToBounceHex,
+} from '@/lib/game/artDirection';
+import {
   BASE_CAMERA_ZOOM,
   BOSS_SCALE_AUTHORITY,
   clearSharedSpriteFrameCache,
@@ -1460,14 +1465,15 @@ export default function KaliyugaArena() {
 
   const ensure3DRenderersBooted = useCallback(() => {
     if (typeof window === 'undefined') return;
+    const bakeSize = resolveSpriteBakeSize(simRef.current.graphicsSettings.tier, IS_SOFTWARE_WEBGL);
     if (!rudra3dRef.current) {
-      rudra3dRef.current = new Rudra3DRenderer(256);
+      rudra3dRef.current = new Rudra3DRenderer(bakeSize);
     }
     if (!boss3dRef.current) {
-      boss3dRef.current = new Boss3DRenderer(256);
+      boss3dRef.current = new Boss3DRenderer(bakeSize);
     }
     if (!enemy3dRef.current) {
-      enemy3dRef.current = new Enemy3DRenderer(256);
+      enemy3dRef.current = new Enemy3DRenderer(bakeSize);
     }
     if (!susanoo3dRef.current) {
       susanoo3dRef.current = new Susanoo3DRenderer(420);
@@ -1744,7 +1750,8 @@ export default function KaliyugaArena() {
         upper.includes('STANCE') ||
         upper.includes('ASPECT OF') ||
         upper.includes('SHATTERED!') ||
-        upper.includes('CAULDRON DETONATED')
+        upper.includes('CAULDRON DETONATED') ||
+        upper.includes('BLOOD-SHARD LODGED')
       ) {
         return;
       }
@@ -2426,7 +2433,9 @@ export default function KaliyugaArena() {
       const hasSemiBossInChamber = spec.spawns.some((s) => s.type === 'semi_boss_bloodforge');
       if (!isTitleMode && (clampedIdx === 3 || clampedIdx === CHAMBERS.length - 1 || hasSemiBossInChamber)) {
         if (!boss3dRef.current) {
-          boss3dRef.current = new Boss3DRenderer(256);
+          boss3dRef.current = new Boss3DRenderer(
+            resolveSpriteBakeSize(simRef.current.graphicsSettings.tier, IS_SOFTWARE_WEBGL)
+          );
         }
         const bossKind =
           clampedIdx === 3
@@ -2481,7 +2490,18 @@ export default function KaliyugaArena() {
             }
           }
         );
+        if (chToLoad.spawns.length > 0 && idxToLoad === clampedIdx) {
+          enemy3dRef.current?.prewarmChamberSlots(
+            chToLoad.spawns.map((s, sIdx) => ({
+              id: sIdx + 1,
+              kind: s.type as RegularEnemy3DKind,
+              wardenRigKey: s.wardenRigKey,
+              trait: s.trait,
+            }))
+          );
+        }
         if (chToLoad.id === 4) {
+          boss3dRef.current?.ensureBossLoaded('dundubhi');
           loadAndProcessSprite(GAME_ASSETS.bossSheets.dundubhiMinotaurSheetP1, {
             mode: 'character',
             gridLayout: 'multirow',
@@ -2499,6 +2519,7 @@ export default function KaliyugaArena() {
             gridLayout: '2x2',
           });
         } else if (chToLoad.id === 8) {
+          boss3dRef.current?.ensureBossLoaded('vrikodara');
           loadAndProcessSprite(GAME_ASSETS.bossSheets.vrikodaraPhase1Sheet2x2, {
             mode: 'character',
             gridLayout: '2x2',
@@ -2512,6 +2533,7 @@ export default function KaliyugaArena() {
             gridLayout: 'multirow',
           });
         } else if (chToLoad.spawns.some((s) => s.type === 'semi_boss_bloodforge')) {
+          boss3dRef.current?.ensureBossLoaded('semi_boss');
           loadAndProcessSprite(GAME_ASSETS.enemySheets.demonicOgreSheet, {
             mode: 'character',
             gridLayout: 'multirow',
@@ -2777,7 +2799,9 @@ export default function KaliyugaArena() {
         rudra3dRef.current?.prewarmCoreAtlas();
         if (clampedIdx === 3 || clampedIdx === CHAMBERS.length - 1 || hasSemiBossInChamber) {
           if (!boss3dRef.current) {
-            boss3dRef.current = new Boss3DRenderer(256);
+            boss3dRef.current = new Boss3DRenderer(
+              resolveSpriteBakeSize(simRef.current.graphicsSettings.tier, IS_SOFTWARE_WEBGL)
+            );
           }
           const bossKind =
             clampedIdx === 3
@@ -2865,7 +2889,9 @@ export default function KaliyugaArena() {
       frameCount: 4,
     });
     if (!boss3dRef.current) {
-      boss3dRef.current = new Boss3DRenderer(256);
+      boss3dRef.current = new Boss3DRenderer(
+        resolveSpriteBakeSize(simRef.current.graphicsSettings.tier, IS_SOFTWARE_WEBGL)
+      );
     }
     boss3dRef.current.ensureBossLoaded('savitri_hub');
     boss3dRef.current.ensureBossLoaded('weaponsmith_hub');
@@ -4177,14 +4203,29 @@ export default function KaliyugaArena() {
 
   const showPerfectParry = useCallback((x: number, y: number, angle: number) => {
     const fx = webglDemonSlayerVfxRef.current;
-    fx?.spawnClashStarburst({ x, y: y - 24, angle, scale: 0.67, palette: 'sun', duration: 0.18 });
+    fx?.spawnClashStarburst({ x, y: y - 24, angle, scale: 0.92, palette: 'sun', duration: 0.22 });
+    fx?.spawnGroundLightBounce({
+      x,
+      y: y + 8,
+      radius: 132,
+      palette: 'sun',
+      duration: 0.34,
+      intensity: 1.05,
+    });
+    fx?.spawnShockwaveRing({
+      x,
+      y: y + 6,
+      radius: 118,
+      palette: 'sun',
+      duration: 0.32,
+    });
     fx?.spawnElementalParticles({
-      x, y: y - 24, angle, spread: 2.8, count: 24, speed: 440,
+      x, y: y - 24, angle, spread: 2.8, count: 24, speed: 460,
       palette: 'sun', kind: 'spark_needle',
     });
     if (!fx?.available) spawnTengenClashSparks(bloodDemonArtsRef.current, x, y - 24, 16, 310);
     triggerSakugaImpact(sakugaDirectorRef.current, {
-      kind: 'parry_clash', element: 'parry', worldX: x, worldY: y, angle, intensity: 1.16,
+      kind: 'parry_clash', element: 'parry', worldX: x, worldY: y, angle, intensity: 1.24,
     });
   }, []);
 
@@ -5352,9 +5393,11 @@ export default function KaliyugaArena() {
             }
 
             if (heavyHitRes.triggeredPostureBreak || brokeGuard) {
-              sim.devanagariStamps.push(createDevanagariStamp('break', e.x, e.y - 102));
-            } else if (orbsUsed >= 1) {
-              sim.devanagariStamps.push(createDevanagariStamp('heavy', e.x, e.y - 94));
+              if (!sim.devanagariStamps.some((s) => s.kind === 'break' && s.life < 0.25)) {
+                sim.devanagariStamps.push(createDevanagariStamp('break', e.x, e.y - 152));
+              }
+            } else if (orbsUsed >= 1 && !sim.devanagariStamps.some((s) => s.kind === 'heavy' && s.life < 0.25)) {
+              sim.devanagariStamps.push(createDevanagariStamp('heavy', e.x, e.y - 144));
             }
 
             if (heavyHitRes.triggeredPostureBreak) {
@@ -6961,13 +7004,7 @@ export default function KaliyugaArena() {
     let hudSyncAccum = 0;
 
     const afterDraw = (cb: FrameRequestCallback) => {
-      if (isSoftwareWebGLRenderer()) {
-        softTimerId = window.setTimeout(() => {
-          rafId = window.requestAnimationFrame(cb);
-        }, 16);
-      } else {
-        rafId = window.requestAnimationFrame(cb);
-      }
+      rafId = window.requestAnimationFrame(cb);
     };
 
     const tick = (now: number) => {
@@ -9059,9 +9096,9 @@ export default function KaliyugaArena() {
               const enemyBudget = getEnemySlashVfxBudget(enemyTier, e.telegraphRadius, e.attackKind);
               const enemyVfxPal: DemonSlayerVfxPalette =
                 e.type === 'vrikodara'
-                  ? 'void'
+                  ? 'magma'
                   : e.type === 'dundubhi'
-                  ? 'bronze'
+                  ? 'blood'
                   : e.type === 'molten_titan_warden' || e.type === 'semi_boss_bloodforge'
                   ? 'magma'
                   : e.type === 'ash_cyclone_warden'
@@ -9081,6 +9118,27 @@ export default function KaliyugaArena() {
                 duration: enemyBudget.duration,
                 tiltX: 0.56,
               });
+              if (e.type === 'dundubhi') {
+                webglDemonSlayerVfxRef.current?.spawnCleanFlipbook({
+                  kind: e.attackKind === 'shockwave' ? 'molten_slag' : 'blood_slash',
+                  x: e.x + Math.cos(e.aimAngle) * 28,
+                  y: e.y - 20 + Math.sin(e.aimAngle) * 16,
+                  size: e.attackKind === 'shockwave' ? 265 : 195,
+                  duration: 0.42,
+                  rotRad: -e.aimAngle,
+                  zDepth: 28,
+                });
+              } else if (e.type === 'vrikodara') {
+                webglDemonSlayerVfxRef.current?.spawnCleanFlipbook({
+                  kind: e.attackKind === 'shockwave' ? 'molten_burst' : 'molten_slag',
+                  x: e.x + Math.cos(e.aimAngle) * 30,
+                  y: e.y - 22 + Math.sin(e.aimAngle) * 16,
+                  size: 255,
+                  duration: 0.44,
+                  rotRad: -e.aimAngle,
+                  zDepth: 28,
+                });
+              }
               if (enemyBudget.spawnGroundShockwave) {
                 webglDemonSlayerVfxRef.current?.spawnShockwaveRing({
                   x: e.x,
@@ -9095,14 +9153,20 @@ export default function KaliyugaArena() {
                 (e.attackKind === 'shockwave' || e.phase >= 2 || e.type === 'vrikodara' || e.type === 'dundubhi')
               ) {
                 soundEngine.playBloodDemonArt();
-                // Preserve the existing attack slash and ground telegraph,
-                // but remove the enormous pink crisscross cage. Compact
-                // sparks read as impact without hiding the combatants.
+                if (enemyTier === 'boss' && (e.attackKind === 'shockwave' || e.phase >= 2)) {
+                  webglDemonSlayerVfxRef.current?.spawnCompassMandala({
+                    x: e.x,
+                    y: e.y + 8,
+                    radius: e.phase >= 2 ? 215 : 175,
+                    palette: enemyVfxPal,
+                    duration: 0.72,
+                  });
+                }
                 webglDemonSlayerVfxRef.current?.spawnSparkBurst({
                   x: e.x,
                   y: e.y - 18,
-                  count: e.isBoss ? 10 : 6,
-                  speed: e.isBoss ? 185 : 120,
+                  count: e.isBoss ? 12 : 6,
+                  speed: e.isBoss ? 220 : 120,
                   palette: enemyVfxPal,
                 });
               }
@@ -10900,7 +10964,9 @@ export default function KaliyugaArena() {
             accentColor: '#f2c45a',
           });
           if (!boss3dRef.current) {
-            boss3dRef.current = new Boss3DRenderer(256);
+            boss3dRef.current = new Boss3DRenderer(
+              resolveSpriteBakeSize(sim.graphicsSettings.tier, IS_SOFTWARE_WEBGL)
+            );
           }
           const savitri3d = boss3dRef.current;
           const renderedSavitri3D = savitri3d.updateAndRender({
@@ -10976,7 +11042,9 @@ export default function KaliyugaArena() {
             accentColor: '#ff7a33',
           });
           if (!boss3dRef.current) {
-            boss3dRef.current = new Boss3DRenderer(256);
+            boss3dRef.current = new Boss3DRenderer(
+              resolveSpriteBakeSize(sim.graphicsSettings.tier, IS_SOFTWARE_WEBGL)
+            );
           }
           const smith3d = boss3dRef.current;
           const renderedSmith3D = smith3d.updateAndRender({
@@ -11111,7 +11179,8 @@ export default function KaliyugaArena() {
 
             if (use3DBakedBoss && sim.state !== 'title') {
               if (!boss3dRef.current) {
-                boss3dRef.current = new Boss3DRenderer(256);
+                const bakeSize = resolveSpriteBakeSize(sim.graphicsSettings.tier, IS_SOFTWARE_WEBGL);
+                boss3dRef.current = new Boss3DRenderer(bakeSize);
               }
               const boss3d = boss3dRef.current;
               const bossType =
@@ -11120,6 +11189,14 @@ export default function KaliyugaArena() {
                   : e.type === 'dundubhi'
                   ? 'dundubhi'
                   : 'vrikodara';
+              const chamberMood = resolveChamberAtmosphere(sim.chamberIndex);
+              const sakugaBounce = sakugaDirectorRef.current;
+              const bounceHex =
+                sakugaBounce.activeLightIntensity > 0.14
+                  ? elementalPaletteToBounceHex(
+                      sim.player.stance === 'pillar' ? 'wind' : sim.player.stance === 'thrust' ? 'thunder' : varunaInfusionTimerRef.current > 0 ? 'water' : 'hinokami'
+                    )
+                  : chamberMood.rimAccentHex;
               const renderedBoss3D =
                 boss3d &&
                 boss3d.updateAndRender({
@@ -11141,6 +11218,11 @@ export default function KaliyugaArena() {
                   isPostureBroken: e.postureBrokenTimer > 0,
                   isHitFlash: isFlash,
                   isParrying: e.parryStanceTimer > 0,
+                  envBounceHex: bounceHex,
+                  envBounceStrength:
+                    sakugaBounce.activeLightIntensity > 0.14
+                      ? Math.min(1, sakugaBounce.activeLightIntensity)
+                      : 0.25,
                 });
 
               if (renderedBoss3D && boss3d) {
@@ -11680,6 +11762,22 @@ export default function KaliyugaArena() {
                   activeEnd: liveStrike.sync.activeEnd,
                 } : undefined,
               susanooActive: coreLock.isSusanooActive,
+              envBounceHex:
+                sakugaDirectorRef.current.activeLightIntensity > 0.14
+                  ? elementalPaletteToBounceHex(
+                      varunaInfusionTimerRef.current > 0
+                        ? 'water'
+                        : p.stance === 'pillar'
+                        ? 'wind'
+                        : p.stance === 'thrust'
+                        ? 'thunder'
+                        : 'hinokami'
+                    )
+                  : resolveChamberAtmosphere(isRenderHubMode ? -1 : sim.chamberIndex).rimAccentHex,
+              envBounceStrength:
+                sakugaDirectorRef.current.activeLightIntensity > 0.14
+                  ? Math.min(1, sakugaDirectorRef.current.activeLightIntensity)
+                  : 0.24,
             });
 
           // Render True Animated 3D Kala-Bhairava Susanoo towering around Rudra (source-over + NDC edge fade = ZERO orange square clipping!)
@@ -12185,8 +12283,51 @@ export default function KaliyugaArena() {
         zoom: safeCamera.zoom,
       });
 
-      void getLanternLightState;
-      void renderLanternAtmosphereAndAshStorm;
+      // Screen-Space Savitri Lantern Mood, Ash-Storm & Arkham Obsidian Peripheral Vignette
+      if (sim.state === 'playing') {
+        const mood = resolveChamberAtmosphere(isRenderHubMode ? -1 : sim.chamberIndex);
+        const lanternInfo = getLanternLightState(sim.storyFlags);
+        const playerScreenX = (sim.player.x - sim.camX - cw * 0.5) * safeCamera.zoom + cw * 0.5;
+        const playerScreenY = (sim.player.y - sim.camY - ch * 0.5) * safeCamera.zoom + ch * 0.5;
+        const ashIntensity = isRenderHubMode
+          ? 0.25
+          : chamberSpec.envEffect === 'eclipse_wind'
+          ? 0.82
+          : chamberSpec.envEffect === 'lava_fissures'
+          ? 0.48
+          : 0.34;
+        renderLanternAtmosphereAndAshStorm(
+          ctx,
+          cw,
+          ch,
+          now * 0.001,
+          lanternInfo.state,
+          playerScreenX,
+          playerScreenY,
+          sliceStageRef.current === 'opening_wake',
+          null,
+          ashIntensity * (sim.graphicsSettings.volumetricFog ? 1 : 0.4)
+        );
+        // Framing obsidian edge vignette (preserves 100% clear central arena luminance while deepening psychological atmosphere)
+        const dreadBoost =
+          sim.storyFlags.rageUses >= mood.corruptionWhisperThreshold || (activeBoss && activeBoss.phase >= 2)
+            ? 0.10
+            : 0;
+        const edgeAlpha = Math.min(0.58, mood.vignetteOpacity + dreadBoost);
+        const vig = ctx.createRadialGradient(
+          cw * 0.5,
+          ch * 0.48,
+          Math.max(cw, ch) * 0.34,
+          cw * 0.5,
+          ch * 0.48,
+          Math.max(cw, ch) * 0.74
+        );
+        vig.addColorStop(0, 'rgba(6, 5, 9, 0)');
+        vig.addColorStop(0.65, `rgba(6, 5, 9, ${(edgeAlpha * 0.42).toFixed(3)})`);
+        vig.addColorStop(1, `rgba(4, 3, 7, ${edgeAlpha.toFixed(3)})`);
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, cw, ch);
+      }
       void renderUE5PostProcessingPass;
 
       // 9.85. Hades-Style Off-Screen Enemy Threat Edge Chevrons (Points directly to any flanking 3D Warlord outside the viewport)
@@ -12236,14 +12377,14 @@ export default function KaliyugaArena() {
           sim.enemies.some((e) => (e.isBoss || e.type === 'semi_boss_bloodforge') && e.aiState !== 'ko');
         const by = hasBossHud ? Math.max(162, ch * 0.20) : ch * 0.10;
 
-        // Feathered dark obsidian ink-wash backing (no hard rectangle borders, 100% legible over bright arenas)
+        // Feathered dark obsidian ink-wash backing (crisp high contrast over textured ruins)
         ctx.save();
         ctx.translate(cw * 0.5, by + 44);
-        ctx.scale(1, 0.22);
-        const inkWash = ctx.createRadialGradient(0, 0, 28, 0, 0, Math.min(460, cw * 0.42));
-        inkWash.addColorStop(0, 'rgba(10, 4, 6, 0.90)');
-        inkWash.addColorStop(0.62, 'rgba(12, 5, 7, 0.72)');
-        inkWash.addColorStop(1, 'rgba(10, 4, 6, 0)');
+        ctx.scale(1, 0.24);
+        const inkWash = ctx.createRadialGradient(0, 0, 32, 0, 0, Math.min(500, cw * 0.45));
+        inkWash.addColorStop(0, 'rgba(6, 4, 8, 0.96)');
+        inkWash.addColorStop(0.66, 'rgba(8, 5, 8, 0.84)');
+        inkWash.addColorStop(1, 'rgba(6, 4, 8, 0)');
         ctx.fillStyle = inkWash;
         ctx.beginPath();
         ctx.arc(0, 0, Math.min(460, cw * 0.42), 0, Math.PI * 2);
@@ -13180,20 +13321,20 @@ export default function KaliyugaArena() {
             </div>
           </div>
 
-          {/* Top-Center: Sovereign Boss Bar (Centered across top-center in Title Screen Palette: Obsidian #0c0a0e, Antique Gold #d4a548, Blood Crimson #b81d2a, Warm Ivory #f5ebd6) */}
+          {/* Top-Center: Sovereign Boss Bar (Positioned cleanly below top nav strip with zero button overlap) */}
           {hud.boss && (
-            <div className="fixed top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex justify-center w-full max-w-[540px] px-3">
+            <div className="fixed top-11 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex justify-center w-full max-w-[460px] px-3">
               <div
                 data-testid="boss-hud-panel"
-                className="pointer-events-auto w-full bg-[#0c0a0e]/95 border-2 border-[#d4a548]/85 px-4 py-2 shadow-[0_14px_36px_rgba(0,0,0,0.95)]"
+                className="pointer-events-auto w-full bg-[#08070b]/94 border border-[#c8963e]/80 px-3.5 py-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.92)]"
               >
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <div className="font-display text-xs sm:text-base font-bold tracking-wider text-[#f5ebd6] truncate">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="font-display text-xs sm:text-sm font-bold tracking-wider text-[#f3ead8] truncate">
                     {hud.boss.name}
                   </div>
                   <div
                     data-testid="boss-phase-badge"
-                    className="px-2 py-0.5 bg-[#1f0d12] border border-[#d4a548]/70 text-[10px] sm:text-xs font-mono-num font-bold text-[#f5ebd6] uppercase shrink-0"
+                    className="px-2 py-0.5 bg-[#1b0b0f] border border-[#c8963e]/65 text-[10px] font-mono-num font-bold text-[#f3ead8] uppercase shrink-0"
                   >
                     {hud.boss.isSemiBoss ? 'WARDEN' : `PHASE ${hud.boss.phase}/3`}
                   </div>
@@ -13272,7 +13413,7 @@ export default function KaliyugaArena() {
                     e.currentTarget.blur();
                     enterVaitaraniHub();
                   }}
-                  className="px-3 py-1.5 bg-[#0c0a0e]/95 hover:bg-[#1c1610] border border-[#d4a548]/65 text-xs text-[#d4a548] font-display font-bold tracking-wider uppercase cursor-pointer"
+                  className="px-2.5 py-1 bg-[#08070b]/92 hover:bg-[#1a1510] border border-[#c8963e]/60 text-[10.5px] text-[#c8963e] font-display font-bold tracking-wider uppercase cursor-pointer"
                   title="Return to Vaitarani Ash Hub (Speak with Savitri & Lohakara)"
                 >
                   VAITARANI HUB
@@ -13286,7 +13427,7 @@ export default function KaliyugaArena() {
                     e.currentTarget.blur();
                     setShrineOpen(true);
                   }}
-                  className="px-3 py-1.5 bg-[#0c0a0e]/95 hover:bg-[#1c1610] border border-[#d4a548]/80 text-xs text-[#f5ebd6] font-display font-bold tracking-wider uppercase cursor-pointer flex items-center gap-1.5"
+                  className="px-2.5 py-1 bg-[#08070b]/92 hover:bg-[#1a1510] border border-[#c8963e]/75 text-[10.5px] text-[#f3ead8] font-display font-bold tracking-wider uppercase cursor-pointer flex items-center gap-1.5"
                   title="Open Weaponsmith & Homa Fire Shrine Upgrades"
                 >
                   <span>SHRINE &amp; PARASHU</span>
@@ -13300,7 +13441,7 @@ export default function KaliyugaArena() {
                     e.currentTarget.blur();
                     setControlsOpen((prev) => !prev);
                   }}
-                  className="px-3 py-1.5 bg-[#0c0a0e]/95 hover:bg-[#1b1712] border border-[#d4a548]/60 text-xs text-[#f5ebd6] font-mono-num font-bold cursor-pointer"
+                  className="px-2.5 py-1 bg-[#08070b]/92 hover:bg-[#191512] border border-[#c8963e]/55 text-[10.5px] text-[#f3ead8] font-mono-num font-bold cursor-pointer"
                   title="Chambers, Controls & Quick Settings"
                 >
                   [?] CONTROLS ▾
@@ -13319,7 +13460,7 @@ export default function KaliyugaArena() {
                 setGameState('paused');
                 setOutcomeMode('paused');
               }}
-              className="px-3 py-1.5 bg-[#0c0a0e]/95 hover:bg-[#1b1712] border border-[#d4a548]/65 text-xs text-[#d4a548] font-display font-bold uppercase cursor-pointer"
+              className="px-2.5 py-1 bg-[#08070b]/92 hover:bg-[#191512] border border-[#c8963e]/60 text-[10.5px] text-[#c8963e] font-display font-bold uppercase cursor-pointer"
             >
               ❚❚ PAUSE
             </button>

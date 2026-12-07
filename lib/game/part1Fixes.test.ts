@@ -168,7 +168,7 @@ test('Dynamic arena camera widens smoothly during boss fights and heroic sizes s
       dt: 0.05,
     });
   }
-  assert.ok(zoom <= 0.82 && zoom >= 0.80, `Expected boss zoom ~0.81, got ${zoom}`);
+  assert.ok(zoom <= 0.95 && zoom >= 0.93, `Expected boss zoom ~0.94, got ${zoom}`);
   assert.ok(HEROIC_DRAW_SIZES.rudra < 150, 'Rudra should no longer feel oversized');
   assert.ok(HEROIC_DRAW_SIZES.dundubhi >= HEROIC_DRAW_SIZES.rudra * 1.9);
 });

@@ -238,10 +238,10 @@ export default function CholaBrassHud({
               e.currentTarget.blur();
               onWaterDragon();
             }}
-            className="flex items-center gap-1 px-1.5 py-1 border font-bold cursor-pointer bg-[#0a1c2d] border-[#5cc9e8]/75 text-[#b5f0ff] hover:border-[#ffffff]"
+            className="flex items-center gap-1 px-1.5 py-1 border font-bold cursor-pointer bg-[#121015] border-[#c8963e]/55 text-[#f3ead8] hover:border-[#38bdf8]"
             title="Varuna Tenth Form: Painterly Water Dragon [4]"
           >
-            <Waves className="w-3 h-3 text-[#6fd8f5]" />
+            <Waves className="w-3 h-3 text-[#67e8f9]" />
             <span>[4] WATER</span>
           </button>
 
@@ -256,14 +256,14 @@ export default function CholaBrassHud({
             }}
             className={`flex items-center gap-1 px-2 py-1 border font-bold cursor-pointer ${
               susanooActive
-                ? 'bg-[#6b141a] border-[#ffd46b] text-[#fff3cc]'
+                ? 'bg-[#3b0c12] border-[#e8bc66] text-[#fff8ea]'
                 : susanooReady
-                  ? 'bg-[#360d12] border-[#ff5924] text-[#ffd46b] hover:border-[#fff3cc]'
-                  : 'bg-[#141013] border-[#c8963e]/30 text-[#7d705e]'
+                  ? 'bg-[#1a0c10] border-[#a61b24] text-[#f3ead8] hover:border-[#e8bc66]'
+                  : 'bg-[#110f13] border-[#c8963e]/25 text-[#7d705e]'
             }`}
             title="Unleash Kala-Bhairava Astral Avatar (Susanoo Rage) [Z]"
           >
-            <Shield className="w-3 h-3" />
+            <Shield className="w-3 h-3 text-[#e62e38]" />
             <span>
               [Z] रौद्र{' '}
               {susanooActive
@@ -284,10 +284,10 @@ export default function CholaBrassHud({
             }}
             className={`px-1.5 py-1 border font-bold cursor-pointer ${
               activeUpasamharaZones.includes('agneyastra')
-                ? 'bg-[#3b150c] border-[#f5ebd6] text-[#f5ebd6]'
+                ? 'bg-[#28120c] border-[#ff6a22] text-[#fff8ea]'
                 : astraEnergy >= 35 && agneyastraCd <= 0
-                  ? 'bg-[#261012] border-[#b81d2a] text-[#f5ebd6]'
-                  : 'bg-[#141116] border-[#c8963e]/30 text-[#7a6f5d]'
+                  ? 'bg-[#161012] border-[#c8963e]/65 text-[#f3ead8] hover:border-[#ff6a22]'
+                  : 'bg-[#110f13] border-[#c8963e]/25 text-[#7a6f5d]'
             }`}
             title="Agneyastra [Q] (35 Astra)"
           >
@@ -304,10 +304,10 @@ export default function CholaBrassHud({
             }}
             className={`px-1.5 py-1 border font-bold cursor-pointer ${
               activeUpasamharaZones.includes('vayavyastra')
-                ? 'bg-[#2b2010] border-[#f5ebd6] text-[#f5ebd6]'
+                ? 'bg-[#101c18] border-[#34d399] text-[#fff8ea]'
                 : astraEnergy >= 30 && vayavyastraCd <= 0
-                  ? 'bg-[#1f180e] border-[#d4a548] text-[#f5ebd6]'
-                  : 'bg-[#141116] border-[#c8963e]/30 text-[#7a6f5d]'
+                  ? 'bg-[#141214] border-[#c8963e]/65 text-[#f3ead8] hover:border-[#34d399]'
+                  : 'bg-[#110f13] border-[#c8963e]/25 text-[#7a6f5d]'
             }`}
             title="Vayavyastra [E] (30 Astra)"
           >
@@ -324,12 +324,12 @@ export default function CholaBrassHud({
             }}
             className={`flex items-center gap-0.5 px-1.5 py-1 border font-bold cursor-pointer ${
               astraEnergy >= 45 && vajrastraCd <= 0
-                ? 'bg-[#291e0c] border-[#d4a548] text-[#f2c45a]'
-                : 'bg-[#141116] border-[#c8963e]/30 text-[#7a6f5d]'
+                ? 'bg-[#16130e] border-[#c8963e]/75 text-[#e8bc66] hover:border-[#fff8ea]'
+                : 'bg-[#110f13] border-[#c8963e]/25 text-[#7a6f5d]'
             }`}
             title="Vajrastra [R] (45 Astra)"
           >
-            <Zap className="w-3 h-3" />
+            <Zap className="w-3 h-3 text-[#e8bc66]" />
             <span>[R] VAJRA</span>
           </button>
         </div>

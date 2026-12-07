@@ -10,21 +10,21 @@ import { CHAMBERS, GAME_ASSETS } from './assets';
 import { ENEMY_MODEL_SLOTS, selectSlotKeyFromInput } from './enemy3dRenderer';
 
 describe('Phase 3 — Wide-Camera (0.96) Silhouette Readability & 3D Character Roster Wiring', () => {
-  it('enforces fixed BASE_CAMERA_ZOOM = 0.96 and distinct role rim-light & outline presets', () => {
-    assert.equal(BASE_CAMERA_ZOOM, 0.96);
+  it('enforces fixed BASE_CAMERA_ZOOM = 1.12 and distinct role rim-light & outline presets', () => {
+    assert.equal(BASE_CAMERA_ZOOM, 1.12);
 
     const rudraSpec = getSilhouetteSpecForRole('rudra');
     assert.equal(rudraSpec.rimHex, '#ffe4b8');
     assert.equal(rudraSpec.outlineColor, '#120806');
 
     const enemySteelSpec = getSilhouetteSpecForRole('regular_enemy');
-    assert.equal(enemySteelSpec.rimHex, '#cbd5e1');
+    assert.equal(enemySteelSpec.rimHex, '#ffe6be');
 
     const enemyCrimsonSpec = getSilhouetteSpecForRole('regular_enemy_crimson');
     assert.equal(enemyCrimsonSpec.rimHex, '#fde68a');
 
     const bossSpec = getSilhouetteSpecForRole('boss');
-    assert.equal(bossSpec.rimHex, '#ffd89e');
+    assert.equal(bossSpec.rimHex, '#ffe2ad');
     assert.ok(bossSpec.outlineThickness >= 2.2);
 
     assert.equal(BOSS_SCALE_AUTHORITY.semi_boss, 1.75);

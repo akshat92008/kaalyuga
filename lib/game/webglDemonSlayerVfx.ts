@@ -88,19 +88,19 @@ const RIBBON_PALETTES: Record<DemonSlayerVfxPalette, RibbonPaletteColors> = {
   },
   thunder: {
     core: new THREE.Color('#ffffff'),
-    mid: new THREE.Color('#ffea3d'),
-    edge: new THREE.Color('#38e8ff'),
-    deep: new THREE.Color('#d98800'),
-    ink: new THREE.Color('#100c04'),
-    glow: new THREE.Color('#ffd824'),
+    mid: new THREE.Color('#fde047'),
+    edge: new THREE.Color('#6366f1'),
+    deep: new THREE.Color('#1e1b4b'),
+    ink: new THREE.Color('#09081a'),
+    glow: new THREE.Color('#60a5fa'),
   },
   wind: {
-    core: new THREE.Color('#ecfff6'),
-    mid: new THREE.Color('#22f58a'),
-    edge: new THREE.Color('#068c5c'),
-    deep: new THREE.Color('#043f2d'),
-    ink: new THREE.Color('#05120c'),
-    glow: new THREE.Color('#12c97a'),
+    core: new THREE.Color('#f4fffb'),
+    mid: new THREE.Color('#6ee7b7'),
+    edge: new THREE.Color('#0d9466'),
+    deep: new THREE.Color('#053b2c'),
+    ink: new THREE.Color('#040e0a'),
+    glow: new THREE.Color('#34d399'),
   },
   blood: {
     core: new THREE.Color('#ffe4ec'),
@@ -1006,6 +1006,7 @@ interface ActiveThunderZigzag {
 
 interface ActiveWindGale {
   sweep: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  outerMesh?: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   angle: number;
   worldX: number;
   worldY: number;
@@ -1014,6 +1015,50 @@ interface ActiveWindGale {
   reach: number;
   wakeStep: number;
   fromBlade: boolean;
+}
+
+export type CleanFlipbookKind =
+  | 'molten_burst'
+  | 'molten_slag'
+  | 'blood_slash'
+  | 'blood_splatter'
+  | 'shockwave'
+  | 'parry_sparks'
+  | 'damage_hit'
+  | 'charge_dust'
+  | 'stone_fragments';
+
+interface CleanFlipbookSpec {
+  url: string;
+  cols: number;
+  rows: number;
+  frames: number;
+}
+
+const CLEAN_FLIPBOOK_SPECS: Record<CleanFlipbookKind, CleanFlipbookSpec> = {
+  molten_burst: { url: '/kaalyuga/vfx/clean_molten_burst_4x2.png', cols: 4, rows: 2, frames: 8 },
+  molten_slag: { url: '/kaalyuga/vfx/clean_molten_slag_4x2.png', cols: 4, rows: 2, frames: 8 },
+  blood_slash: { url: '/kaalyuga/vfx/clean_blood_slash_8x1.png', cols: 8, rows: 1, frames: 8 },
+  blood_splatter: { url: '/kaalyuga/vfx/clean_blood_splatter_4x2.png', cols: 4, rows: 2, frames: 8 },
+  shockwave: { url: '/kaalyuga/vfx/clean_shockwave_4x2.png', cols: 4, rows: 2, frames: 8 },
+  parry_sparks: { url: '/kaalyuga/vfx/clean_parry_sparks_4x2.png', cols: 4, rows: 2, frames: 8 },
+  damage_hit: { url: '/kaalyuga/vfx/clean_damage_hit_8x1.png', cols: 8, rows: 1, frames: 8 },
+  charge_dust: { url: '/kaalyuga/vfx/clean_charge_dust_8x1.png', cols: 8, rows: 1, frames: 8 },
+  stone_fragments: { url: '/kaalyuga/vfx/clean_stone_fragments_4x2.png', cols: 4, rows: 2, frames: 8 },
+};
+
+interface PooledFlipbookSlot {
+  active: boolean;
+  kind: CleanFlipbookKind;
+  mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  worldX: number;
+  worldY: number;
+  size: number;
+  squashY: number;
+  rotZ: number;
+  zDepth: number;
+  life: number;
+  maxLife: number;
 }
 
 interface ActiveCompassMandala {
@@ -1302,6 +1347,9 @@ export class WebglDemonSlayerVfxOverlay {
   private groundBounceGeo: THREE.PlaneGeometry;
   private particleCapacity = 260;
   private particleSlots: PooledParticleSlot[] = [];
+  private flipbookSlots: PooledFlipbookSlot[] = [];
+  private flipbookTextures: Partial<Record<CleanFlipbookKind, THREE.Texture>> = {};
+  private flipbookGeo: THREE.PlaneGeometry | null = null;
   private particleInstancedMesh: THREE.InstancedMesh | null = null;
   private particleCellAttr: THREE.InstancedBufferAttribute | null = null;
   private particleColorAttr: THREE.InstancedBufferAttribute | null = null;
@@ -1401,6 +1449,7 @@ export class WebglDemonSlayerVfxOverlay {
 
       this.initBladeTrailPool();
       this.initInstancedParticlePool();
+      this.initCleanFlipbookPool();
       this.resize(1440, 900);
     } catch {
       this.renderer = null;
@@ -1503,6 +1552,102 @@ export class WebglDemonSlayerVfxOverlay {
         frontGroup,
       });
     }
+  }
+
+  private initCleanFlipbookPool(): void {
+    const texLoader = new THREE.TextureLoader();
+    this.flipbookGeo = new THREE.PlaneGeometry(1, 1);
+    (Object.keys(CLEAN_FLIPBOOK_SPECS) as CleanFlipbookKind[]).forEach((kind) => {
+      texLoader.load(
+        CLEAN_FLIPBOOK_SPECS[kind].url,
+        (tex) => {
+          if (this.disposed) {
+            tex.dispose();
+            return;
+          }
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+          tex.minFilter = tex.magFilter = THREE.LinearFilter;
+          tex.generateMipmaps = false;
+          tex.needsUpdate = true;
+          this.flipbookTextures[kind] = tex;
+        },
+        undefined,
+        () => {}
+      );
+    });
+
+    for (let i = 0; i < 20; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.NormalBlending,
+      });
+      const mesh = new THREE.Mesh(this.flipbookGeo, mat);
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      this.flipbookSlots.push({
+        active: false,
+        kind: 'damage_hit',
+        mesh,
+        worldX: 0,
+        worldY: 0,
+        size: 140,
+        squashY: 1,
+        rotZ: 0,
+        zDepth: 28,
+        life: 0,
+        maxLife: 0.36,
+      });
+    }
+  }
+
+  public spawnCleanFlipbook(opts: {
+    kind: CleanFlipbookKind;
+    x: number;
+    y: number;
+    size?: number;
+    duration?: number;
+    rotRad?: number;
+    squashY?: number;
+    additive?: boolean;
+    tintHex?: number;
+    zDepth?: number;
+  }): void {
+    if (!this.renderer || this.disposed || this.flipbookSlots.length === 0) return;
+    const tex = this.flipbookTextures[opts.kind];
+    if (!tex) return;
+    let slot = this.flipbookSlots.find((s) => !s.active);
+    if (!slot) {
+      slot = this.flipbookSlots.reduce((prev, cur) =>
+        cur.life / cur.maxLife > prev.life / prev.maxLife ? cur : prev
+      );
+    }
+    const spec = CLEAN_FLIPBOOK_SPECS[opts.kind];
+    const clonedTex = tex.clone();
+    clonedTex.repeat.set(1 / spec.cols, 1 / spec.rows);
+    clonedTex.offset.set(0, 1 - 1 / spec.rows);
+    clonedTex.needsUpdate = true;
+    slot.mesh.material.map?.dispose();
+    slot.mesh.material.map = clonedTex;
+    slot.mesh.material.blending = opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    slot.mesh.material.color.setHex(opts.tintHex ?? 0xffffff);
+    slot.mesh.material.opacity = 0.96;
+    slot.mesh.material.needsUpdate = true;
+    slot.active = true;
+    slot.kind = opts.kind;
+    slot.worldX = opts.x;
+    slot.worldY = opts.y;
+    slot.size = opts.size ?? 150;
+    slot.squashY = opts.squashY ?? 1.0;
+    slot.rotZ = opts.rotRad ?? 0;
+    slot.zDepth = opts.zDepth ?? 29;
+    slot.life = 0;
+    slot.maxLife = opts.duration ?? 0.36;
+    slot.mesh.visible = true;
   }
 
   private initInstancedParticlePool(): void {
@@ -2067,8 +2212,20 @@ export class WebglDemonSlayerVfxOverlay {
     });
     this.spawnElementalParticles({
       x: tipX, y: tipY, angle: opts.angle - 0.44, spread: 2.15,
-      count: 12, speed: 124, kind: 'soot_flake', palette,
+      count: 10, speed: 124, kind: 'soot_flake', palette,
     });
+    if (opts.cast || !opts.fromBlade) {
+      this.spawnCleanFlipbook({
+        kind: 'molten_burst',
+        x: tipX,
+        y: tipY + 6,
+        size: opts.cast ? 210 : 148,
+        duration: 0.42,
+        rotRad: -opts.angle,
+        additive: false,
+        zDepth: 27,
+      });
+    }
   }
 
   public spawnSolarFlameWheel(opts: {
@@ -2240,13 +2397,13 @@ export class WebglDemonSlayerVfxOverlay {
     const backGroup = new THREE.Group();
     const geos: THREE.BufferGeometry[] = [];
     const fadeMats: THREE.Material[] = [];
-    const bodyMat = createRibbonMaterial(pal, 1, 0.98, false, THREE.NormalBlending);
+    const bodyMat = createRibbonMaterial(pal, 1, 0.98, true, THREE.NormalBlending);
     bodyMat.uniforms.uCrestStyle.value = 1;
 
     for (let lane = 0; lane < 3; lane++) {
       const geo = buildElementalStrokeGeometry('water', reach, lane, opts.fromBlade);
       const mat = lane === 0 ? bodyMat :
-        createRibbonMaterial(pal, 1, lane === 1 ? 0.66 : 0.48, false, THREE.NormalBlending);
+        createRibbonMaterial(pal, 1, lane === 1 ? 0.62 : 0.44, false, THREE.NormalBlending);
       mat.uniforms.uCrestStyle.value = 1;
       const mesh = new THREE.Mesh(geo, mat);
       mesh.renderOrder = lane === 0 ? 1 : 0;
@@ -2405,8 +2562,8 @@ export class WebglDemonSlayerVfxOverlay {
       });
 
     // Layer 1: Bold primary whip-tapered angular Zenitsu plasma bolt trunk + outer corona
-    const mainHaloGeo = buildTaperedThunderRibbonGeometry(mainPts, boltW * 2.35, boltW * 0.95, 17);
-    const mainCoreGeo = buildTaperedThunderRibbonGeometry(mainPts, boltW * 1.38, boltW * 0.56, 21);
+    const mainHaloGeo = buildTaperedThunderRibbonGeometry(mainPts, boltW * 2.05, boltW * 0.85, 17);
+    const mainCoreGeo = buildTaperedThunderRibbonGeometry(mainPts, boltW * 1.15, boltW * 0.48, 21);
     const mainHaloMat = createBoltShaderMat(true, false, seed, 0.85);
     const mainCoreMat = createBoltShaderMat(false, false, seed, 1.0);
     geos.push(mainHaloGeo, mainCoreGeo);
@@ -2444,10 +2601,10 @@ export class WebglDemonSlayerVfxOverlay {
     group.add(new THREE.Mesh(hairlineGeo, hairlineMat));
 
     // Layer 3: Sleek Tapered Diamond Anamorphic Plasma Cross-Flares ONLY at origin & impact tip
-    // (zero blunt square ends or chunky clipart stars!)
-    const flareBeamH = buildTaperedDiamondLensFlareGeometry(boltW * 5.6, boltW * 0.34);
-    const flareBeamV = buildTaperedDiamondLensFlareGeometry(boltW * 3.0, boltW * 0.24);
-    const flareGlowH = buildTaperedDiamondLensFlareGeometry(boltW * 6.8, boltW * 0.92);
+    // (tight focused flare, zero blinding fog covering the target!)
+    const flareBeamH = buildTaperedDiamondLensFlareGeometry(boltW * 4.2, boltW * 0.24);
+    const flareBeamV = buildTaperedDiamondLensFlareGeometry(boltW * 2.4, boltW * 0.18);
+    const flareGlowH = buildTaperedDiamondLensFlareGeometry(boltW * 4.4, boltW * 0.48);
     geos.push(flareBeamH, flareBeamV, flareGlowH);
 
     const flareGlowMat = new THREE.MeshBasicMaterial({
@@ -2612,13 +2769,23 @@ export class WebglDemonSlayerVfxOverlay {
 
     const reach = THREE.MathUtils.clamp((opts.radius ?? 230) * 0.92, 116, 256);
     const geometry = buildElementalStrokeGeometry('wind', reach, 0, opts.fromBlade);
-    const material = createRibbonMaterial(RIBBON_PALETTES.wind, 3, 0.98, false, THREE.NormalBlending);
+    const material = createRibbonMaterial(RIBBON_PALETTES.wind, 3, 0.98, true, THREE.NormalBlending);
     material.uniforms.uCrestStyle.value = 2;
     const sweep = new THREE.Mesh(geometry, material);
     sweep.rotation.z = -opts.angle;
     this.scene.add(sweep);
+
+    // Secondary staggered jade/silver outer wind shear blade for multi-layered Sanemi silhouette
+    const outerGeometry = buildElementalStrokeGeometry('wind', reach * 1.08, 1, opts.fromBlade);
+    const outerMaterial = createRibbonMaterial(RIBBON_PALETTES.wind, 3, 0.84, true, THREE.NormalBlending);
+    outerMaterial.uniforms.uCrestStyle.value = 2;
+    const outerMesh = new THREE.Mesh(outerGeometry, outerMaterial);
+    outerMesh.rotation.z = -opts.angle + 0.08;
+    outerMesh.position.z = -2;
+    this.scene.add(outerMesh);
+
     this.windGales.push({
-      sweep, angle: opts.angle, worldX: opts.x, worldY: opts.y, reach, wakeStep: 0, fromBlade: opts.fromBlade ?? false,
+      sweep, outerMesh, angle: opts.angle, worldX: opts.x, worldY: opts.y, reach, wakeStep: 0, fromBlade: opts.fromBlade ?? false,
       life: 0, maxLife: opts.duration ?? 0.62,
     });
 
@@ -2892,6 +3059,16 @@ export class WebglDemonSlayerVfxOverlay {
       maxScale: opts.scale ?? 1.28,
       life: 0,
       maxLife: opts.duration ?? 0.24,
+    });
+    this.spawnCleanFlipbook({
+      kind: opts.palette === 'sun' ? 'parry_sparks' : 'damage_hit',
+      x: opts.x,
+      y: opts.y,
+      size: opts.palette === 'sun' ? 148 : 112,
+      duration: 0.28,
+      rotRad: rot,
+      additive: true,
+      zDepth: 30,
     });
   }
 
@@ -3192,59 +3369,58 @@ export class WebglDemonSlayerVfxOverlay {
       slot.life = 0;
 
       if (kind === 'water_droplet') {
-        const s = 14 + Math.random() * 13;
+        // Fine ink-rimmed mist spray droplets (never fat opaque white eggs!)
+        const s = 5.5 + Math.random() * 5.0;
         slot.scaleX = s;
-        slot.scaleY = s * 1.28;
-        slot.maxLife = 0.36 + Math.random() * 0.26;
-        const c = spawned % 2 === 0 ? pal.core : pal.mid;
-        slot.r = c.r * 1.15;
-        slot.g = c.g * 1.15;
+        slot.scaleY = s * 1.38;
+        slot.maxLife = 0.28 + Math.random() * 0.20;
+        const c = spawned % 2 === 0 ? pal.mid : pal.core;
+        slot.r = c.r * 1.05;
+        slot.g = c.g * 1.08;
         slot.b = c.b * 1.15;
       } else if (kind === 'soot_flake') {
-        const s = 12 + Math.random() * 16;
+        const s = 10 + Math.random() * 12;
         slot.scaleX = s * 1.22;
-        slot.scaleY = s * 0.72;
-        slot.maxLife = 0.52 + Math.random() * 0.36;
-        // Dark volcanic charcoal soot flakes contrasting against blazing Hinokami flames!
-        slot.r = 0.11;
-        slot.g = 0.06;
-        slot.b = 0.06;
+        slot.scaleY = s * 0.68;
+        slot.maxLife = 0.45 + Math.random() * 0.30;
+        slot.r = 0.09;
+        slot.g = 0.05;
+        slot.b = 0.05;
       } else if (kind === 'rock_shard') {
-        const s = 14 + Math.random() * 15;
+        // Grounded dark slate gravel flecks (never floating white rocks!)
+        const s = 6.5 + Math.random() * 6.5;
         slot.scaleX = s;
-        slot.scaleY = s * 0.84;
-        slot.maxLife = 0.40 + Math.random() * 0.26;
-        // Slate stone shards with subtle golden-electric rim tint
-        slot.r = 0.85;
-        slot.g = 0.82;
-        slot.b = 0.74;
+        slot.scaleY = s * 0.82;
+        slot.maxLife = 0.30 + Math.random() * 0.18;
+        slot.r = 0.38;
+        slot.g = 0.35;
+        slot.b = 0.33;
       } else if (kind === 'dust_mote') {
         const wind = opts.palette === 'wind';
-        const size = (wind ? 11 : 7) + Math.random() * 9;
-        slot.scaleX = size * (wind ? 1.85 : 1.50);
-        slot.scaleY = size * 0.58;
+        const size = (wind ? 9 : 6) + Math.random() * 7;
+        slot.scaleX = size * (wind ? 1.85 : 1.45);
+        slot.scaleY = size * 0.52;
         slot.vz = 28 + Math.random() * 55;
         slot.gravity = 120;
         slot.drag = 3.8;
         slot.rotSpeed = (Math.random() - 0.5) * 5;
-        slot.maxLife = (wind ? 0.46 : 0.31) + Math.random() * 0.24;
-        slot.r = wind ? 0.72 : 0.44;
-        slot.g = wind ? 0.76 : 0.53;
-        slot.b = wind ? 0.53 : 0.37;
+        slot.maxLife = (wind ? 0.40 : 0.28) + Math.random() * 0.20;
+        slot.r = wind ? 0.68 : 0.44;
+        slot.g = wind ? 0.78 : 0.48;
+        slot.b = wind ? 0.66 : 0.38;
       } else if (kind === 'wind_shard') {
-        const s = 18 + Math.random() * 14;
-        slot.scaleX = s * 1.45;
-        slot.scaleY = s * 0.58;
-        slot.maxLife = 0.32 + Math.random() * 0.22;
-        // Pitch-black sumi-e & dark jade wind tear shards!
-        slot.r = spawned % 3 === 0 ? 0.16 : 0.06;
-        slot.g = spawned % 3 === 0 ? 0.96 : 0.14;
-        slot.b = spawned % 3 === 0 ? 0.55 : 0.10;
+        const s = 16 + Math.random() * 12;
+        slot.scaleX = s * 1.65;
+        slot.scaleY = 3.6 + Math.random() * 2.2;
+        slot.maxLife = 0.26 + Math.random() * 0.18;
+        slot.r = spawned % 3 === 0 ? 0.14 : 0.05;
+        slot.g = spawned % 3 === 0 ? 0.92 : 0.12;
+        slot.b = spawned % 3 === 0 ? 0.64 : 0.09;
       } else {
-        // Long high-velocity Ufotable horizontal/radial blazing ember streak needle!
-        slot.scaleX = 40 + Math.random() * 38;
-        slot.scaleY = 6.5 + Math.random() * 3.0;
-        slot.maxLife = 0.24 + Math.random() * 0.24;
+        // Razor-tapered anime speed-spark needle streaks!
+        slot.scaleX = 32 + Math.random() * 28;
+        slot.scaleY = 4.2 + Math.random() * 2.4;
+        slot.maxLife = 0.22 + Math.random() * 0.20;
         const c = spawned % 3 === 0 ? pal.core : pal.mid;
         slot.r = c.r * 1.45;
         slot.g = c.g * 1.45;
@@ -3707,6 +3883,41 @@ export class WebglDemonSlayerVfxOverlay {
       this.emitElementalWake(g, 'wind', norm, expand / zoom, distance);
       g.sweep.material.uniforms.uTime.value = this.elapsed;
       g.sweep.material.uniforms.uLife.value = norm;
+      if (g.outerMesh) {
+        g.outerMesh.position.set(
+          toScreenX(g.worldX + Math.cos(g.angle) * (distance * 1.06)),
+          toScreenY(g.worldY + Math.sin(g.angle) * (distance * 1.06)),
+          19
+        );
+        g.outerMesh.scale.set(expand * 1.04, expand * 1.04, expand);
+        g.outerMesh.material.uniforms.uTime.value = this.elapsed;
+        g.outerMesh.material.uniforms.uLife.value = norm;
+      }
+    }
+
+    // 5.5 Clean Hand-Painted VFX Flipbook Quads (Zero-GC Pooled)
+    for (let i = 0; i < this.flipbookSlots.length; i++) {
+      const fb = this.flipbookSlots[i];
+      if (!fb.active) continue;
+      fb.life += dt;
+      const norm = fb.life / Math.max(0.01, fb.maxLife);
+      if (norm >= 1) {
+        fb.active = false;
+        fb.mesh.visible = false;
+        continue;
+      }
+      const spec = CLEAN_FLIPBOOK_SPECS[fb.kind];
+      const frame = Math.min(spec.frames - 1, Math.floor(norm * spec.frames));
+      const col = frame % spec.cols;
+      const row = Math.floor(frame / spec.cols);
+      const map = fb.mesh.material.map;
+      if (map) {
+        map.offset.set(col / spec.cols, 1 - (row + 1) / spec.rows);
+      }
+      fb.mesh.position.set(toScreenX(fb.worldX), toScreenY(fb.worldY), fb.zDepth);
+      fb.mesh.rotation.z = fb.rotZ;
+      fb.mesh.scale.set(fb.size * zoom, fb.size * fb.squashY * zoom, 1);
+      fb.mesh.material.opacity = norm > 0.72 ? Math.max(0, (1 - (norm - 0.72) / 0.28) * 0.96) : 0.96;
     }
 
     // 6. Blood Thread Cages
@@ -3900,6 +4111,11 @@ export class WebglDemonSlayerVfxOverlay {
     this.scene.remove(g.sweep);
     g.sweep.geometry.dispose();
     g.sweep.material.dispose();
+    if (g.outerMesh) {
+      this.scene.remove(g.outerMesh);
+      g.outerMesh.geometry.dispose();
+      g.outerMesh.material.dispose();
+    }
   }
 
   private disposeMandala(m: ActiveCompassMandala): void {
@@ -3989,6 +4205,10 @@ export class WebglDemonSlayerVfxOverlay {
     for (const p of this.particleSlots) {
       p.active = false;
     }
+    for (const fb of this.flipbookSlots) {
+      fb.active = false;
+      fb.mesh.visible = false;
+    }
     if (this.particleInstancedMesh) {
       this.particleInstancedMesh.count = 0;
     }
@@ -4014,6 +4234,15 @@ export class WebglDemonSlayerVfxOverlay {
       slot.frontMat.dispose();
     }
     this.bladeTrailPool = [];
+    for (const fb of this.flipbookSlots) {
+      this.scene.remove(fb.mesh);
+      fb.mesh.material.map?.dispose();
+      fb.mesh.material.dispose();
+    }
+    this.flipbookSlots = [];
+    this.flipbookGeo?.dispose();
+    Object.values(this.flipbookTextures).forEach((t) => t?.dispose());
+    this.flipbookTextures = {};
     if (this.particleInstancedMesh) {
       this.scene.remove(this.particleInstancedMesh);
       this.particleInstancedMesh.dispose();

@@ -42,9 +42,6 @@ const GRAPHICS_STORAGE_KEY = 'kaliyuga_meru_ue5_graphics_v2';
 export const IS_SOFTWARE_WEBGL: boolean = (() => {
   if (typeof document === 'undefined') return false;
   try {
-    if (typeof navigator !== 'undefined' && navigator.webdriver) {
-      return true;
-    }
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
     if (!gl) return true;

@@ -10,6 +10,7 @@ import {
   setupSharedStudioLightingRig,
 } from './hadesSpriteBaker';
 import {
+  attachSumiInkOutlines,
   createDemonSlayerCelMaterial,
   liftTextureToAnimeVibrancy,
 } from './demonSlayerShader';
@@ -1158,14 +1159,7 @@ export class Enemy3DRenderer {
       baseGroup.position.set(0, -0.06, 0);
 
       this.attachWeaponToRig(baseGroup, slot);
-      applyHadesCelShadingToHierarchy(baseGroup, {
-        rimColor: slot.rimColor,
-        rimIntensity: Math.max(0.42, slot.rimIntensity),
-        emissiveTint: 0x302826,
-        emissiveStrength: 0.28,
-        attachInkOutline: true,
-        outlineRatio: 0.0062,
-      });
+      attachSumiInkOutlines(baseGroup, 0.0068, 0x080509);
 
       const wrapper = new THREE.Group();
       wrapper.add(baseGroup);

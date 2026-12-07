@@ -64,9 +64,9 @@ describe('Demon Slayer VFX, Cel Shading & Isometric Camera Sync', () => {
     assert.ok(reachR > baseR + 0.35);
   });
 
-  it('applyDemonSlayerCelShadingToHierarchy upgrades to 3-step MeshToonMaterial with Sumi-e BackSide outlines', () => {
+  it('applyDemonSlayerCelShadingToHierarchy upgrades to 4-step MeshToonMaterial with Sumi-e BackSide outlines', () => {
     const grad = getDemonSlayerToonGradient();
-    assert.equal(grad.image.width, 3);
+    assert.equal(grad.image.width, 4);
 
     const group = new THREE.Group();
     const mesh = new THREE.Mesh(

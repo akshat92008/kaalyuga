@@ -347,13 +347,13 @@ export function computeDynamicArenaCameraZoom(input: DynamicCameraInput): number
  * bosses retain towering monumental scale under dynamic zoom).
  */
 export const HEROIC_DRAW_SIZES = {
-  rudra: 154,
+  rudra: 146,
   susanoo: 368,
-  regularMin: 134,
-  regularMax: 158,
-  semiBoss: 242,
-  dundubhi: 296,
-  vrikodara: 316,
+  regularMin: 138,
+  regularMax: 164,
+  semiBoss: 256,
+  dundubhi: 312,
+  vrikodara: 332,
   savitriHub: 158,
   lohakaraHub: 184,
 } as const;

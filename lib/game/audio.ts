@@ -101,7 +101,7 @@ class SoundEngine {
   }
 
   public playBreathingStyle(
-    style: 'hinokami' | 'sun' | 'water' | 'wind' | 'thunder' | 'bronze' | 'crimson'
+    style: 'hinokami' | 'sun' | 'water' | 'wind' | 'thunder' | 'bronze' | 'crimson' | 'blood'
   ) {
     if (style === 'thunder') {
       this.playWavSfx(SoundEngine.SFX_FILES.lightningStrike, 0.36, 1.04);
@@ -799,7 +799,7 @@ class SoundEngine {
       return { url: SoundEngine.BGM_TRACKS.beforeIronGate, baseVol: 0.40, duck: 1.0 };
     }
     if (mode === 'shrine') {
-      return { url: SoundEngine.BGM_TRACKS.vaitaraniRealm, baseVol: 0.38, duck: 0.92 };
+      return { url: SoundEngine.BGM_TRACKS.mythicSanctuary, baseVol: 0.38, duck: 0.92 };
     }
     if (mode === 'defeat') {
       return { url: SoundEngine.BGM_TRACKS.whereBronzeGodsWeep, baseVol: 0.36, duck: 1.0 };

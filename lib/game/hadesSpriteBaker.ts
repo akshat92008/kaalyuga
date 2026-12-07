@@ -658,16 +658,18 @@ export function bake2DSpriteFrameFromCanvas(
   if (!ctx) return sourceCanvas;
 
   const rolePreset = options?.role ? SILHOUETTE_ROLE_PRESETS[options.role] : undefined;
-  const thickness =
+  const resScale = Math.max(1, w / 256);
+  const baseThickness =
     options?.outlineThickness ?? rolePreset?.outlineThickness ?? SHARED_STUDIO_OUTLINE_THICKNESS;
+  const thickness = Number((baseThickness * (0.72 + 0.28 * resScale)).toFixed(2));
   const outlineColor =
     options?.outlineColor ?? rolePreset?.outlineColor ?? SHARED_STUDIO_OUTLINE_COLOR;
   const rimHighlightStyle = options?.hitFlash
-    ? 'rgba(255, 214, 112, 0.85)'
+    ? 'rgba(255, 214, 112, 0.90)'
     : options?.rimColor ?? rolePreset?.rimRgba ?? SILHOUETTE_ROLE_PRESETS.rudra.rimRgba;
-  const rimOffset = -0.95;
+  const rimOffset = -0.75 * resScale;
 
-  // 1. Draw crisp 2D anime Sumi-e black ink outline using GPU-composited offsets (clean ink edge, zero red halo smear)
+  // 1. Crisp 2D Sumi-e black ink contour around the silhouette
   const { canvas: silhouetteCanvas, ctx: sCtx } = getSharedSilhouetteCanvas(w, h);
   if (sCtx) {
     sCtx.globalCompositeOperation = 'source-over';
@@ -690,11 +692,13 @@ export function bake2DSpriteFrameFromCanvas(
       ctx.drawImage(silhouetteCanvas, offsets[i][0], offsets[i][1], w, h);
     }
 
-    // Subtle crisp 1px top-left anime edge highlight (never a glowing crimson/wine ring)
-    sCtx.globalCompositeOperation = 'source-in';
-    sCtx.fillStyle = rimHighlightStyle;
-    sCtx.fillRect(0, 0, w, h);
-    ctx.drawImage(silhouetteCanvas, rimOffset, rimOffset, w, h);
+    // Subtle crisp anime rim highlight strictly along top-left key edge (keeps ink border black on shadow side)
+    if (options?.hitFlash) {
+      sCtx.globalCompositeOperation = 'source-in';
+      sCtx.fillStyle = rimHighlightStyle;
+      sCtx.fillRect(0, 0, w, h);
+      ctx.drawImage(silhouetteCanvas, rimOffset, rimOffset, w, h);
+    }
   }
 
   // 2. Draw crisp cel-shaded 2D anime sprite cleanly over the Sumi-e ink outline

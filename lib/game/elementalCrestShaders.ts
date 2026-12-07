@@ -42,8 +42,13 @@ export const ELEMENTAL_CREST_GLSL = /* glsl */ `
     col = mix(col, uCoreColor, clamp(hotEdge * 0.78 + foam * 0.66 + veins * 0.42, 0.0, 1.0));
     float cuttingHead = brushBand(v, 0.91, 0.076) * smoothstep(0.72, 0.985, u) * uLiveBladeTrail;
     col = mix(col, uCoreColor, cuttingHead * 0.86);
-    float alpha = life * taper * max(body, cuttingHead) * uOpacity
-      * mix(1.0, 0.48 + 0.46 * lip + 0.06 * fine, isWind);
+    float outerContour = brushBand(v, outer + 0.015, 0.055) * (1.0 - cuttingHead);
+    float innerContour = brushBand(v, inner - 0.01, 0.048) * (1.0 - hotEdge);
+    float sumiBorder = clamp(outerContour + innerContour * 0.85, 0.0, 1.0) * uInkBorder;
+    col = mix(col, uInkColor, sumiBorder * 0.94);
+    float bodyMask = max(max(body, cuttingHead), sumiBorder * 0.92);
+    float alpha = life * taper * bodyMask * uOpacity
+      * mix(1.0, 0.56 + 0.38 * lip + 0.06 * fine, isWind);
     return vec4(col * alpha, alpha);
   }
 
@@ -62,37 +67,45 @@ export const ELEMENTAL_CREST_GLSL = /* glsl */ `
     float inner = 0.12 + 0.09 * broad;
     vec3 col = uDeepColor;
     if (uCrestStyle < 1.5) {
-      // Offset foam curls expose a continuous blue sheet beneath the crest.
+      // Sculpted Ukiyo-e Hokusai woodblock waves with ink outer rim + clawed seafoam teeth
       float muzzle = 1.0 - smoothstep(0.79, 0.98, u);
       outer = mix(outer, 0.79 + 0.11 * sin(u * 35.0), 1.0 - muzzle);
       float rollPhase = u * 23.0 - uLife * 19.0;
       float spindrift = smoothstep(0.24, 0.77, sin(rollPhase + grain * 2.7) * 0.42 + broad * 0.8);
-      float foamClaws = smoothstep(0.18, 0.78, grain * 0.62 + curl * 0.27 + 0.26);
-      float foam = brushBand(v, outer - 0.06, 0.065 + 0.085 * foamClaws);
-      foam *= 0.26 + foamClaws * 0.74;
-      float fold = brushBand(v, 0.40 + 0.18 * curl, 0.035 + 0.055 * broad);
-      float facet = smoothstep(0.23, 0.70, v + (broad - 0.5) * 0.23);
-      col = mix(col, uEdgeColor * 1.18, facet);
-      col = mix(col, uMidColor * 1.02, fold * 0.56);
-      col = mix(col, uInkColor, brushBand(v, outer - 0.18, 0.035) * 0.80);
-      col = mix(col, uMidColor, brushBand(v, outer - 0.045, 0.09) * 0.60);
-      float innerFoam = brushBand(v, outer - 0.19 - 0.09 * sin(rollPhase), 0.045 + 0.040 * broad);
-      col = mix(col, uCoreColor * 1.12, max(foam * (0.43 + spindrift * 0.57), innerFoam * spindrift * 0.80));
-      float eye = 1.0 - smoothstep(0.33, 1.0, length((vec2(u, v) - vec2(0.89, 0.59)) * vec2(48.0, 12.0)));
-      col = mix(col, uInkColor, eye);
+      float foamClaws = smoothstep(0.28, 0.76, grain * 0.62 + curl * 0.27 + 0.22);
+      float foam = brushBand(v, outer - 0.065, 0.060 + 0.075 * foamClaws) * (0.30 + foamClaws * 0.70);
+      float fold = brushBand(v, 0.40 + 0.16 * curl, 0.032 + 0.048 * broad);
+      float facet = smoothstep(0.20, 0.74, v + (broad - 0.5) * 0.24);
+      float celBand1 = step(0.32, facet);
+      float celBand2 = step(0.68, facet);
+      col = mix(uDeepColor, uEdgeColor * 1.08, celBand1);
+      col = mix(col, uMidColor * 1.02, clamp(celBand2 * 0.65 + fold * 0.62, 0.0, 1.0));
+      col = mix(col, uInkColor, brushBand(v, outer - 0.17, 0.032) * 0.88);
+      float innerFoam = brushBand(v, outer - 0.18 - 0.08 * sin(rollPhase), 0.042 + 0.038 * broad);
+      col = mix(col, uCoreColor * 1.12, max(foam * (0.45 + spindrift * 0.55), innerFoam * spindrift * 0.82));
+      float outerInk = brushBand(v, outer + 0.015, 0.055);
+      float innerInk = brushBand(v, inner, 0.045);
+      col = mix(col, uInkColor, clamp(outerInk + innerInk * 0.72, 0.0, 1.0) * 0.95);
     } else if (uCrestStyle < 2.5) {
-      // Keep the outside continuous as veils of wind move through the sheet.
-      outer = 0.92 + (broad - 0.5) * 0.05;
-      inner = 0.12 + 0.08 * curl + 0.13 * broad + 0.10 * uLife;
-      float edge = brushBand(v, outer - 0.07, 0.13);
-      float fold = brushBand(v, 0.56 + 0.10 * curl, 0.18) * smoothstep(0.15, 0.78, broad);
-      col = mix(col, uEdgeColor * 1.38, smoothstep(0.19, 0.84, v));
-      float pressure = exp(-abs(u - head + 0.16) * 7.0);
-      col = mix(col, uMidColor, fold * 0.56 + edge * 0.39);
-      col = mix(col, uCoreColor, edge * (0.26 + 0.16 * broad + 0.40 * pressure));
-      float sheet = smoothstep(inner, inner + 0.21, v) * (1.0 - smoothstep(outer, outer + 0.07, v));
-      float breath = 1.0 - smoothstep(0.32, 0.94, uLife);
-      float alpha = sheet * reveal * tail * breath * uOpacity;
+      // Vayu: Sanemi triple-layered jade & silver wind-shear with sharp Sumi-e black tear-streaks
+      outer = 0.89 + (broad - 0.5) * 0.07;
+      inner = 0.16 + 0.09 * curl + 0.14 * broad + 0.11 * uLife;
+      float razorEdge = brushBand(v, outer - 0.06, 0.10);
+      float windBand = smoothstep(inner, outer, v);
+      float celTier1 = step(0.34, windBand + (grain - 0.5) * 0.14);
+      float celTier2 = step(0.68, windBand + (broad - 0.5) * 0.12);
+      col = mix(uDeepColor, uEdgeColor * 1.15, celTier1);
+      col = mix(col, uMidColor * 1.14, clamp(celTier2 * 0.72 + razorEdge * 0.45, 0.0, 1.0));
+      float pressure = exp(-abs(u - head + 0.14) * 7.5);
+      col = mix(col, uCoreColor * 1.18, razorEdge * (0.36 + 0.44 * pressure));
+      // Sharp black Sumi-e ink tear-streaks slicing through the wind crescent
+      float inkTear = step(0.64, grain * 0.65 + (1.0 - windBand) * 0.45) * brushBand(v, 0.46 + 0.14 * curl, 0.085);
+      float outerInk = brushBand(v, outer + 0.015, 0.052);
+      float innerInk = brushBand(v, inner, 0.045);
+      col = mix(col, uInkColor, clamp(inkTear * 0.92 + outerInk * 0.94 + innerInk * 0.82, 0.0, 1.0));
+      float sheet = smoothstep(inner - 0.02, inner + 0.12, v) * (1.0 - smoothstep(outer, outer + 0.065, v));
+      float breath = 1.0 - smoothstep(0.36, 0.96, uLife);
+      float alpha = max(sheet, outerInk * 0.85) * reveal * tail * breath * uOpacity;
       return vec4(col * alpha, alpha);
     } else {
       // A translucent spectral blade with a fractured inner edge.

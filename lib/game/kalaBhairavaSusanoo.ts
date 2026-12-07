@@ -776,53 +776,61 @@ export function renderDevanagariCombatStamps(
   stamps: DevanagariStampSpec[]
 ): void {
   if (!stamps.length) return;
-  for (const st of stamps) {
+  for (let i = 0; i < stamps.length; i++) {
+    const st = stamps[i];
+    // Prevent cluttered overlapping stamp walls when multiple targets are hit in one cleave
+    let overlapped = false;
+    for (let j = 0; j < i; j++) {
+      if (Math.hypot(stamps[j].x - st.x, stamps[j].y - st.y) < 92) {
+        overlapped = true;
+        break;
+      }
+    }
+    if (overlapped) continue;
+
     const progress = Math.max(0, Math.min(1, st.life / Math.max(0.1, st.maxLife)));
     const popScale =
       progress < 0.16
-        ? 0.55 + (progress / 0.16) * 0.65
+        ? 0.55 + (progress / 0.16) * 0.55
         : progress < 0.34
-          ? 1.2 - ((progress - 0.16) / 0.18) * 0.2
-          : 1.0 + (progress - 0.34) * 0.08;
-    const alpha = progress > 0.68 ? Math.max(0, 1 - (progress - 0.68) / 0.32) : 1;
-    const floatY = -progress * 26;
+          ? 1.1 - ((progress - 0.16) / 0.18) * 0.16
+          : 0.94 + (progress - 0.34) * 0.06;
+    const alpha = progress > 0.62 ? Math.max(0, 1 - (progress - 0.62) / 0.38) : 0.92;
+    const floatY = -progress * 28 - 22;
 
     ctx.save();
     ctx.translate(st.x, st.y + floatY);
-    ctx.scale(st.scale * popScale, st.scale * popScale);
+    const s = st.scale * 0.66 * popScale;
+    ctx.scale(s, s);
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Sharp beveled Tala-patra ink backing brush stroke behind the glyph
-    ctx.fillStyle = 'rgba(12, 6, 8, 0.72)';
+    // Subtle feathered ink wash halo behind brush calligraphy (zero arcade box border!)
+    const wash = ctx.createRadialGradient(0, 0, 4, 0, 0, 44);
+    wash.addColorStop(0, 'rgba(10, 6, 8, 0.55)');
+    wash.addColorStop(1, 'rgba(10, 6, 8, 0)');
+    ctx.fillStyle = wash;
     ctx.beginPath();
-    ctx.moveTo(-54, -15);
-    ctx.lineTo(54, -18);
-    ctx.lineTo(48, 17);
-    ctx.lineTo(-48, 14);
-    ctx.closePath();
+    ctx.arc(0, 0, 44, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = st.accentColor;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
 
     // Devanagari calligraphic glyph
-    ctx.font = "900 28px 'Noto Serif Devanagari', 'Cinzel', serif";
+    ctx.font = "900 26px 'Noto Serif Devanagari', 'Cinzel', serif";
     ctx.strokeStyle = st.strokeColor;
-    ctx.lineWidth = 5.5;
+    ctx.lineWidth = 5.2;
     ctx.lineJoin = 'round';
     ctx.strokeText(st.glyph, 0, -2);
     ctx.fillStyle = st.primaryColor;
     ctx.fillText(st.glyph, 0, -2);
 
-    // Crisp English subtitle beneath stamp
-    ctx.font = "700 9px 'JetBrains Mono', monospace";
+    // Restrained antique-bronze subtitle
+    ctx.font = "700 8.5px 'JetBrains Mono', monospace";
     ctx.strokeStyle = st.strokeColor;
-    ctx.lineWidth = 3;
-    ctx.strokeText(st.subtitle, 0, 22);
+    ctx.lineWidth = 2.8;
+    ctx.strokeText(st.subtitle, 0, 19);
     ctx.fillStyle = st.accentColor;
-    ctx.fillText(st.subtitle, 0, 22);
+    ctx.fillText(st.subtitle, 0, 19);
 
     ctx.restore();
   }
