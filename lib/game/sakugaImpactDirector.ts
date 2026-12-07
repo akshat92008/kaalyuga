@@ -303,11 +303,14 @@ export function triggerSakugaImpact(
     trigger.kind === 'execution' ||
     trigger.kind === 'boss_clash';
 
-  const usesInkFlash = trigger.kind === 'parry_clash' ||
-    trigger.kind === 'posture_break' || trigger.kind === 'execution';
+  const usesInkFlash =
+    trigger.kind === 'parry_clash' ||
+    trigger.kind === 'posture_break' ||
+    trigger.kind === 'execution' ||
+    (trigger.kind === 'heavy_hit' && intensity >= 1.1 && state.impactFrameTimer <= 0);
   if (usesInkFlash) {
-    state.impactFrameTimer = 0.05;
-    state.impactFrameDuration = 0.05;
+    state.impactFrameTimer = trigger.kind === 'heavy_hit' ? 0.042 : 0.05;
+    state.impactFrameDuration = state.impactFrameTimer;
     state.impactElement = trigger.element;
     state.impactWorldX = trigger.worldX;
     state.impactWorldY = trigger.worldY;
@@ -365,13 +368,12 @@ export function stepSakugaDirector(
   opts?: { isBossChamber?: boolean; isHubMode?: boolean; hasActiveElementalVfx?: boolean }
 ): void {
   const safeDt = Math.max(0, Math.min(0.05, dt));
-  // Preserve natural warm/cool prototype lighting in normal movement; only deepen contrast during boss storms & active strikes!
   const baselineDarkness = opts?.isHubMode
-    ? 0.08
+    ? 0.16
     : opts?.isBossChamber
-      ? 0.19
-      : 0.14;
-  const vfxDarknessBoost = opts?.hasActiveElementalVfx ? 0.12 : 0;
+      ? 0.34
+      : 0.28;
+  const vfxDarknessBoost = opts?.hasActiveElementalVfx ? 0.14 : 0;
   if (state.focus) {
     state.focus.age += safeDt;
     if (state.focus.age >= state.focus.duration) state.focus = null;
@@ -467,30 +469,28 @@ export function renderChiaroscuroAndFloorBlowouts(
 ): void {
   const { camX, camY, cw, ch, playerX, playerY, stanceElement } = opts;
 
-  // 1. Subtle Ufotable Chiaroscuro Shadow Grade over Arena (protects environmental stone detail in normal play,
-  //    then deepens cleanly around the edges during heavy clashes & Ultimates!)
-  const darkAlpha = Math.max(0.06, Math.min(0.64, state.chiaroscuroCurrent));
+  // Deep Arkham / Ufotable Chiaroscuro Shadow Grade over Arena so elemental slashes & rim highlights pop cleanly
+  const darkAlpha = Math.max(0.14, Math.min(0.72, state.chiaroscuroCurrent));
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   const gradeGrad = ctx.createRadialGradient(
     playerX,
     playerY - 12,
-    140,
+    130,
     playerX,
     playerY - 12,
-    Math.max(cw, ch) * 0.85
+    Math.max(cw, ch) * 0.82
   );
-  // Keep arena center naturally illuminated by warm prototype firelight; cool indigo depth gathers smoothly at the perimeter
-  gradeGrad.addColorStop(0, `rgba(210, 202, 198, ${(darkAlpha * 0.45).toFixed(3)})`);
-  gradeGrad.addColorStop(0.55, `rgba(92, 88, 114, ${(darkAlpha * 0.72).toFixed(3)})`);
-  gradeGrad.addColorStop(1, `rgba(24, 22, 38, ${Math.min(0.76, darkAlpha + 0.16).toFixed(3)})`);
+  gradeGrad.addColorStop(0, `rgba(188, 180, 194, ${(darkAlpha * 0.72).toFixed(3)})`);
+  gradeGrad.addColorStop(0.54, `rgba(54, 48, 76, ${(darkAlpha * 0.94).toFixed(3)})`);
+  gradeGrad.addColorStop(1, `rgba(12, 10, 22, ${Math.min(0.86, darkAlpha + 0.34).toFixed(3)})`);
   ctx.fillStyle = gradeGrad;
   ctx.fillRect(camX - 180, camY - 180, cw + 360, ch + 360);
 
   // Momentary deep chiaroscuro punch ONLY when an active clash/strike drives chiaroscuro above 0.28
   if (darkAlpha > 0.28) {
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = `rgba(6, 7, 15, ${((darkAlpha - 0.28) * 0.48).toFixed(3)})`;
+    ctx.fillStyle = `rgba(6, 7, 15, ${((darkAlpha - 0.28) * 0.56).toFixed(3)})`;
     ctx.fillRect(camX - 180, camY - 180, cw + 360, ch + 360);
   }
   ctx.restore();
@@ -513,22 +513,22 @@ export function renderChiaroscuroAndFloorBlowouts(
     ctx.rotate(f.angle);
     ctx.scale(1.13, 0.78);
 
-    // Outer saturated elemental floodlight across the stone tiles
+    // Saturated directional elemental floor bounce light (avoids milky white circles)
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = Math.min(0.88, alpha * 0.72);
+    ctx.globalAlpha = Math.min(0.92, alpha * 0.84);
     const outerGrad = ctx.createRadialGradient(0, 0, r * 0.06, 0, 0, r);
-    outerGrad.addColorStop(0, f.coreColor);
-    outerGrad.addColorStop(0.28, f.midColor);
-    outerGrad.addColorStop(0.68, f.edgeColor);
+    outerGrad.addColorStop(0, f.midColor);
+    outerGrad.addColorStop(0.38, f.edgeColor);
+    outerGrad.addColorStop(0.76, f.edgeColor);
     outerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = outerGrad;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Inner pure-white blown-out core right beneath the clash/slash
-    ctx.globalAlpha = Math.min(0.95, alpha * 0.85);
-    const innerR = r * 0.42;
+    // Tight high-energy strike core
+    ctx.globalAlpha = Math.min(0.75, alpha * 0.52);
+    const innerR = r * 0.28;
     const innerGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, innerR);
     innerGrad.addColorStop(0, '#ffffff');
     innerGrad.addColorStop(0.45, f.coreColor);
@@ -787,21 +787,55 @@ export function renderSakugaScreenPostPass(
 
   ctx.save();
   if (phase === 'bw_ink') {
+    // True Ufotable monochrome Sakuga impact cut + high-contrast ink speedlines converging on impact point
     ctx.globalCompositeOperation = 'saturation';
-    ctx.fillStyle = '#000';
+    ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, cw, ch);
-    ctx.globalCompositeOperation = 'difference';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.29)';
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(4, 3, 8, 0.42)';
     ctx.fillRect(0, 0, cw, ch);
+
+    // Sharp black/white radiating anime impact speedlines
+    const maxR = Math.hypot(cw, ch);
+    ctx.save();
+    ctx.translate(focusX, focusY);
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2 + (state.impactWorldX % 7) * 0.09;
+      const rIn = 46 + (i % 3) * 28;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.88)' : 'rgba(6, 4, 9, 0.92)';
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a - 0.012) * rIn, Math.sin(a - 0.012) * rIn);
+      ctx.lineTo(Math.cos(a - 0.042) * maxR, Math.sin(a - 0.042) * maxR);
+      ctx.lineTo(Math.cos(a + 0.042) * maxR, Math.sin(a + 0.042) * maxR);
+      ctx.lineTo(Math.cos(a + 0.012) * rIn, Math.sin(a + 0.012) * rIn);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Stark 4-point collision star
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    const sr = 62 * zoom;
+    ctx.moveTo(0, -sr * 1.65);
+    ctx.lineTo(sr * 0.16, -sr * 0.16);
+    ctx.lineTo(sr * 1.65, 0);
+    ctx.lineTo(sr * 0.16, sr * 0.16);
+    ctx.lineTo(0, sr * 1.65);
+    ctx.lineTo(-sr * 0.16, sr * 0.16);
+    ctx.lineTo(-sr * 1.65, 0);
+    ctx.lineTo(-sr * 0.16, -sr * 0.16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
   ctx.globalCompositeOperation = 'lighter';
-  const radius = Math.max(54, 110 * zoom);
+  const radius = Math.max(58, 124 * zoom);
   const core = ctx.createRadialGradient(focusX, focusY, 2, focusX, focusY, radius);
   const { rgb } = SAKUGA_ELEMENT_COLORS[state.impactElement];
-  core.addColorStop(0, 'rgba(255, 255, 255, 0.82)');
+  core.addColorStop(0, phase === 'bw_ink' ? 'rgba(255, 255, 255, 0.92)' : `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.45)`);
   core.addColorStop(0.36, phase === 'bw_ink'
-    ? 'rgba(255, 255, 255, 0.22)'
-    : `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.24)`);
+    ? 'rgba(255, 255, 255, 0.28)'
+    : `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.22)`);
   core.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = core;
   ctx.fillRect(focusX - radius, focusY - radius, radius * 2, radius * 2);

@@ -5,8 +5,8 @@ let sharedEnemyDemonGradient: THREE.DataTexture | null = null;
 
 export function getDemonSlayerToonGradient(): THREE.DataTexture {
   if (sharedToonGradient) return sharedToonGradient;
-  // Four-step cel ramp from the approved Bronze Drum Arena prototype.
-  const ramp = new Uint8Array([92, 168, 232, 255]);
+  // Crisp high-contrast 4-band ufotable cel ramp (deep obsidian-indigo shadow -> bold mid -> sunlit key -> hot edge)
+  const ramp = new Uint8Array([44, 134, 218, 255]);
   const tex = new THREE.DataTexture(ramp, 4, 1, THREE.RedFormat);
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
@@ -22,8 +22,7 @@ export function getDemonSlayerToonGradient(): THREE.DataTexture {
  */
 export function getEnemyDemonToonGradient(): THREE.DataTexture {
   if (sharedEnemyDemonGradient) return sharedEnemyDemonGradient;
-  // Match the prototype's deep shadow and distinct pigment bands.
-  const ramp = new Uint8Array([92, 168, 232, 255]);
+  const ramp = new Uint8Array([38, 126, 214, 255]);
   const tex = new THREE.DataTexture(ramp, 4, 1, THREE.RedFormat);
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
@@ -294,8 +293,8 @@ export function createDemonSlayerCelMaterial(
     uFlashMix: { value: 0.0 },
     uUnderGlowColor: { value: new THREE.Color(opts.underGlowColorHex ?? 0x18d4ff) },
     uUnderGlowStrength: { value: opts.underGlowStrength ?? 0.0 },
-    uShadowTint: { value: new THREE.Color(opts.shadowTintHex ?? 0x1d1229) },
-    uShadowTintStrength: { value: opts.shadowTintStrength ?? 0.0 },
+    uShadowTint: { value: new THREE.Color(opts.shadowTintHex ?? 0x160d24) },
+    uShadowTintStrength: { value: opts.shadowTintStrength ?? 0.54 },
   };
   mat.userData.celUniforms = celUniforms;
   mat.userData.celHooked = true;
@@ -340,11 +339,11 @@ export function createDemonSlayerCelMaterial(
         vec3 celViewDir = normalize(vViewPosition);
         float celNdotV = clamp(dot(normalize(vNormal), celViewDir), 0.0, 1.0);
         float celRimRaw = pow(1.0 - celNdotV, uRimPower);
-        float celRimStep = smoothstep(0.32, 0.56, celRimRaw);
+        float celRimStep = smoothstep(0.54, 0.66, celRimRaw);
         // Deep ufotable indigo-plum shadow tint on dark bands so enemies never look muddy grey
         float celLuma = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
-        float celShadowBand = 1.0 - smoothstep(0.24, 0.52, celLuma);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.62 + uShadowTint * 0.42, celShadowBand * uShadowTintStrength);
+        float celShadowBand = 1.0 - smoothstep(0.18, 0.42, celLuma);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.56 + uShadowTint * 0.34, celShadowBand * uShadowTintStrength);
         // Akaza / Hinokami dramatic upward bounce light from glowing floor mandalas & flame rings
         float celUnderMask = (1.0 - smoothstep(-0.72, 0.28, normalize(vCelWorldNormal).y));
         float celUnderBand = mix(celUnderMask * 0.45, 1.0, smoothstep(0.32, 0.62, celUnderMask));

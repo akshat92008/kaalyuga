@@ -821,12 +821,12 @@ export class Boss3DRenderer {
 
       // Phase 2 (Non-blocking Local-First Stream): Attach full Bellhorn/Mutant combat animation clips
       Promise.allSettled([
-        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/run.fbx', GAME_ASSETS.models3d.dundubhiAnims.run, false),
-        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/swipe.fbx', GAME_ASSETS.models3d.dundubhiAnims.gore, false),
-        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/slam.fbx', GAME_ASSETS.models3d.dundubhiAnims.slam, false),
-        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/roar.fbx', GAME_ASSETS.models3d.dundubhiAnims.roar, false),
-        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/stagger.fbx', GAME_ASSETS.models3d.dundubhiAnims.stagger, false),
-        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/death.fbx', GAME_ASSETS.models3d.dundubhiAnims.death, false),
+        this.loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/run.fbx', GAME_ASSETS.models3d.dundubhiAnims.run, false),
+        this.loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/swipe.fbx', GAME_ASSETS.models3d.dundubhiAnims.gore, false),
+        this.loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/slam.fbx', GAME_ASSETS.models3d.dundubhiAnims.slam, false),
+        this.loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/roar.fbx', GAME_ASSETS.models3d.dundubhiAnims.roar, false),
+        this.loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/stagger.fbx', GAME_ASSETS.models3d.dundubhiAnims.stagger, false),
+        this.loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/death.fbx', GAME_ASSETS.models3d.dundubhiAnims.death, false),
       ]).then((results) => {
         if (this.disposed || !this.rigs.dundubhi) return;
         const getClip = (idx: number) =>

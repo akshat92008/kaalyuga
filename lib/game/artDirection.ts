@@ -241,10 +241,10 @@ export function resolveSpriteBakeSize(
   tier: MeruQualityTier,
   isSoftwareGl: boolean
 ): number {
-  if (isSoftwareGl) return 256;
-  if (tier === 'ultra') return 448;
-  if (tier === 'high') return 384;
-  return 288;
+  if (isSoftwareGl) return 320;
+  if (tier === 'ultra') return 512;
+  if (tier === 'high') return 448;
+  return 352;
 }
 
 export function elementalPaletteToBounceHex(palette: DemonSlayerVfxPalette | string): number {

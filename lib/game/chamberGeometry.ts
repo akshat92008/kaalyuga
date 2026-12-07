@@ -993,21 +993,12 @@ export function renderProceduralArenaAtmosphere(
   }
   ctx.restore();
 
-  // 2. Crisp Obsidian Water / Lava Reflection Shimmer
+  // 2. Subtle Horizon Depth Mist (removed wireframe ellipse floor rings)
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle =
-    chamberIndex >= 4
-      ? 'rgba(255, 128, 56, 0.14)'
-      : 'rgba(148, 206, 255, 0.14)';
-  ctx.lineWidth = 1.6;
-  for (let i = 0; i < 6; i++) {
-    const bandY = worldH * (0.26 + i * 0.11) + Math.sin(t * 1.2 + i * 1.4) * 5;
-    const bandX = worldW * (i % 2 === 0 ? 0.11 : 0.83) + Math.cos(t * 0.85 + i) * 12;
-    ctx.beginPath();
-    ctx.ellipse(bandX, bandY, 62 + (i % 3) * 18, 10, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  const pulseDot = 0.09 + Math.sin(t * 1.1) * 0.02;
+  ctx.fillStyle = chamberIndex >= 4 ? `rgba(255, 118, 48, ${pulseDot.toFixed(3)})` : `rgba(116, 178, 255, ${pulseDot.toFixed(3)})`;
+  ctx.fillRect(0, 0, worldW, worldH * 0.08);
   ctx.restore();
 
   // 3. Layered 2D Anime Brazier Flame Blooms on Sanctuary Courtyard

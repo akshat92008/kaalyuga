@@ -17,23 +17,23 @@ export const AGNI_PAINTERLY_GLSL = /* glsl */ `
     float lowerEdge = mix(0.22 + fold * 0.17, 0.77, head);
     float upperEdge = mix(0.79 + fold * 0.16, 1.01, head);
     float innerEdge = mix(lowerEdge, upperEdge, 0.48 + grain * 0.16);
-    float body = smoothstep(lowerEdge - 0.022, lowerEdge + 0.012, v)
-      * (1.0 - smoothstep(upperEdge - 0.018, upperEdge + 0.021, v));
-    float ink = smoothstep(lowerEdge - 0.058, lowerEdge + 0.003, v)
-      * (1.0 - smoothstep(upperEdge + 0.005, upperEdge + 0.039, v));
-    float crest = 1.0 - smoothstep(0.011, 0.063, abs(v - innerEdge));
-    float bladeEdge = (1.0 - smoothstep(0.012, 0.067, abs(v - mix(innerEdge, 0.98, head)))) * head;
-    float drawn = brush.a * (1.0 - head) * (0.82 + grain * 0.18);
-    float alpha = max(max(body * 0.84, ink * 0.68), max(drawn, bladeEdge)) * life;
+    float body = smoothstep(lowerEdge - 0.016, lowerEdge + 0.008, v)
+      * (1.0 - smoothstep(upperEdge - 0.012, upperEdge + 0.014, v));
+    float ink = smoothstep(lowerEdge - 0.062, lowerEdge + 0.002, v)
+      * (1.0 - smoothstep(upperEdge + 0.004, upperEdge + 0.042, v));
+    float crest = 1.0 - smoothstep(0.010, 0.052, abs(v - innerEdge));
+    float bladeEdge = (1.0 - smoothstep(0.010, 0.058, abs(v - mix(innerEdge, 0.98, head)))) * head;
+    float drawn = brush.a * (1.0 - head) * (0.86 + grain * 0.14);
+    float alpha = max(max(body * 0.92, ink * 0.82), max(drawn, bladeEdge)) * life;
 
-    vec3 inkColor = vec3(0.12, 0.025, 0.041);
-    vec3 red = vec3(0.85, 0.107, 0.051);
-    vec3 gold = vec3(1.0, 0.66, 0.19);
-    vec3 ivory = vec3(1.0, 0.95, 0.73);
-    vec3 flame = mix(inkColor, red, body);
-    flame = mix(flame, gold, body * smoothstep(0.24, 0.69, v) * (0.47 + grain * 0.42));
-    flame = mix(flame, ivory, max(crest * 0.95, bladeEdge));
-    flame = mix(flame, brush.rgb, drawn * 0.82);
+    vec3 inkColor = vec3(0.045, 0.015, 0.025);
+    vec3 red = vec3(0.92, 0.11, 0.04);
+    vec3 gold = vec3(1.0, 0.72, 0.14);
+    vec3 ivory = vec3(1.0, 0.97, 0.78);
+    vec3 flame = mix(inkColor, red, smoothstep(0.20, 0.32, body));
+    flame = mix(flame, gold, body * smoothstep(0.28, 0.42, v + grain * 0.25));
+    flame = mix(flame, ivory, clamp(max(crest * 1.05, bladeEdge * 1.1), 0.0, 1.0));
+    flame = mix(flame, brush.rgb, drawn * 0.78);
     return vec4(flame * alpha, alpha);
   }
 
@@ -74,21 +74,22 @@ export const AGNI_PAINTERLY_GLSL = /* glsl */ `
     float curl = sin(stream * 3.4 - v * 6.2 + broad * 1.65);
     float lower = 0.12 + broad * 0.08 + 0.036 * curl;
     float upper = 0.74 + 0.18 * curl + (grain - 0.5) * 0.08;
-    float coat = smoothstep(lower - 0.04, lower + 0.09, v)
-      * (1.0 - smoothstep(upper - 0.02, upper + 0.055, v));
-    float tongue = smoothstep(0.24, 0.71, brush.a + curl * 0.15);
-    float drawnTongue = tongue * smoothstep(0.55, 0.79, v) * (1.0 - smoothstep(0.88, 1.0, v));
-    float alpha = max(coat * (0.84 + tongue * 0.16), drawnTongue * 0.70) * life;
+    float coat = smoothstep(lower - 0.024, lower + 0.038, v)
+      * (1.0 - smoothstep(upper - 0.012, upper + 0.034, v));
+    float tongue = smoothstep(0.26, 0.56, brush.a + curl * 0.15);
+    float drawnTongue = tongue * smoothstep(0.54, 0.72, v) * (1.0 - smoothstep(0.89, 0.98, v));
+    float alpha = max(coat * (0.90 + tongue * 0.10), drawnTongue * 0.76) * life;
     float foldedLine = 0.48 + curl * 0.11 + (broad - 0.5) * 0.12;
-    float hotFold = 1.0 - smoothstep(0.016, 0.15, abs(v - foldedLine));
-    hotFold *= smoothstep(0.22, 0.71, brush.g * 0.55 + broad * 0.65);
-    float soot = smoothstep(0.54, 0.78, broad + grain * 0.12)
-      * smoothstep(0.02, 0.18, v) * (1.0 - smoothstep(0.35, 0.58, v))
-      * taper * uOpacity * smoothstep(0.22, 0.59, uLife)
+    float hotFold = 1.0 - smoothstep(0.014, 0.095, abs(v - foldedLine));
+    hotFold *= smoothstep(0.24, 0.54, brush.g * 0.55 + broad * 0.65);
+    float soot = smoothstep(0.54, 0.72, broad + grain * 0.12)
+      * smoothstep(0.02, 0.14, v) * (1.0 - smoothstep(0.35, 0.52, v))
+      * taper * uOpacity * smoothstep(0.22, 0.54, uLife)
       * (1.0 - smoothstep(0.62, 1.0, uLife));
-    vec3 flame = mix(uDeepColor, uEdgeColor * 1.22, smoothstep(0.12, 0.48, v + brush.g * 0.17));
-    flame = mix(flame, uMidColor * 1.38, hotFold);
-    flame = mix(flame, uCoreColor, hotFold * hotFold * 0.72);
+    float edgeBand = smoothstep(0.18, 0.30, v + brush.g * 0.16);
+    vec3 flame = mix(uDeepColor, uEdgeColor * 1.28, edgeBand);
+    flame = mix(flame, uMidColor * 1.44, smoothstep(0.26, 0.46, hotFold));
+    flame = mix(flame, uCoreColor, hotFold * hotFold * 0.85);
     return vec4(flame * alpha + vec3(0.09, 0.045, 0.039) * soot * (1.0 - alpha),
       alpha + soot * (1.0 - alpha));
   }

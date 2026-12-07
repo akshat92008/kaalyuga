@@ -431,11 +431,11 @@ export function renderBattleScarsOnFloor(
         row: VRIKODARA_FLIPBOOK_ROWS.MOLTEN_SLAG_GEYSERS,
         x: 0,
         y: 0,
-        width: s.radius * 1.85,
-        height: s.radius * 1.55,
+        width: s.radius * 1.22,
+        height: s.radius * 1.02,
         rotationRad: s.angle,
         scaleY: 0.54,
-        alpha: Math.min(0.28, alpha * 0.32),
+        alpha: Math.min(0.12, alpha * 0.14),
       });
     } else if (s.kind === 'shattered_armor') {
       drawAdditiveFlipbookCell(ctx, {

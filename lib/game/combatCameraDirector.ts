@@ -52,37 +52,37 @@ export function sampleCombatCameraAccent(input: CombatCameraInput): CombatCamera
   const p = clamp(input.progress, 0, 1);
   const sign = input.facing < 0 ? -1 : 1;
   if (input.action === 'heavy_unleash') {
-    const windup = envelope(p, 0, 0.13, 0.28);
-    const strike = envelope(p, 0.20, 0.30, 0.84);
+    const windup = envelope(p, 0, 0.12, 0.27);
+    const strike = envelope(p, 0.21, 0.29, 0.64);
     const guardian = Boolean(input.guardianActive);
     const style = input.stance === 'pillar'
-      ? { zoom: 0.026, lead: 5, rise: -2 }
+      ? { zoom: 0.036, lead: 7, rise: -3 }
       : input.stance === 'thrust'
-        ? { zoom: 0.050, lead: 15, rise: -3 }
-        : { zoom: 0.042, lead: 9, rise: -5 };
-    const strength = guardian ? 1.12 : 1;
+        ? { zoom: 0.058, lead: 18, rise: -4 }
+        : { zoom: 0.049, lead: 12, rise: -6 };
+    const strength = guardian ? 1.10 : 1;
     return {
-      zoom: 1 + windup * 0.008 + strike * style.zoom * strength,
-      offsetX: sign * (windup * -3 + strike * style.lead * strength),
-      offsetY: windup * 2 + strike * style.rise,
+      zoom: 1 + windup * 0.006 + strike * style.zoom * strength,
+      offsetX: sign * (windup * -4 + strike * style.lead * strength),
+      offsetY: windup * 2.4 + strike * style.rise,
     };
   }
   if (input.action === 'light_attack') {
     const isFinisher = input.comboStep === 4;
     const impactAt = isFinisher ? 0.28 : 0.25;
-    const strike = envelope(p, 0.12, impactAt, 0.68);
+    const strike = envelope(p, 0.14, impactAt, 0.54);
     return {
-      zoom: 1 + strike * (isFinisher ? 0.022 : 0.008),
-      offsetX: sign * strike * (isFinisher ? 5 : 2),
-      offsetY: -strike * (isFinisher ? 2 : 0.7),
+      zoom: 1 + strike * (isFinisher ? 0.032 : 0.014),
+      offsetX: sign * strike * (isFinisher ? 9 : 4),
+      offsetY: -strike * (isFinisher ? 3.2 : 1.1),
     };
   }
   if (input.action === 'astra') {
-    const release = envelope(p, 0.08, 0.42, 0.82);
+    const release = envelope(p, 0.12, 0.42, 0.72);
     return {
-      zoom: 1 + release * 0.024,
-      offsetX: sign * release * 6,
-      offsetY: -release * 3,
+      zoom: 1 + release * 0.035,
+      offsetX: sign * release * 10,
+      offsetY: -release * 4.5,
     };
   }
   return { ...COMBAT_CAMERA_REST };

@@ -2205,26 +2205,25 @@ export class WebglDemonSlayerVfxOverlay {
       if (this.divineInkAtlas) this.divineInkReleaseStarts++;
       const { tipX: x, tipY: y } = opts.bladeStroke;
       this.spawnElementalParticles({
-        x, y, angle: opts.angle, spread: 0.82, count: 12,
-        speed: 250, kind: 'spark_needle', palette,
+        x, y, angle: opts.angle, spread: 0.88, count: 16,
+        speed: 295, kind: 'spark_needle', palette,
       });
       this.spawnElementalParticles({
-        x, y, angle: opts.angle, spread: 1.12, count: 5,
-        speed: 100, kind: 'soot_flake', palette,
+        x, y, angle: opts.angle, spread: 1.18, count: 8,
+        speed: 120, kind: 'soot_flake', palette,
       });
-      return;
     }
     const reach = THREE.MathUtils.clamp(opts.radius, 128, opts.cast ? 220 : 187);
     this.spawnSlashRibbon({
       ...opts,
-      radius: reach * 0.87,
-      width: opts.cast ? 112 : 90,
-      arcSpan: opts.cast ? 3.18 : 2.54,
+      radius: reach * (opts.bladeStroke ? 0.78 : 0.87),
+      width: opts.cast ? 112 : opts.bladeStroke ? 66 : 90,
+      arcSpan: opts.cast ? 3.18 : opts.bladeStroke ? 2.15 : 2.54,
       withBackWrap: opts.cast,
       tiltX: 0.38,
       tiltY: -0.15,
-      spinRate: opts.fromBlade ? 0.42 : 0.72,
-      launchPull: opts.fromBlade ? 0.48 : undefined,
+      spinRate: opts.fromBlade ? 0.62 : 0.72,
+      launchPull: opts.fromBlade && !opts.bladeStroke ? 0.48 : undefined,
       palette,
       painterlyAgni: true,
     });
@@ -3723,7 +3722,8 @@ export class WebglDemonSlayerVfxOverlay {
     camY: number,
     zoom: number,
     cw: number,
-    ch: number
+    ch: number,
+    freezeRibbons = false
   ): boolean {
     this.hasBloomFrame = false;
     if (!this.renderer || this.disposed) return false;
@@ -3733,7 +3733,8 @@ export class WebglDemonSlayerVfxOverlay {
       return false;
     }
 
-    this.elapsed += dt;
+    const ribbonDt = freezeRibbons ? dt * 0.06 : dt;
+    this.elapsed += ribbonDt;
     const toScreenX = (wx: number) => (wx - camX - cw * 0.5) * zoom;
     const toScreenY = (wy: number) => -((wy - camY - ch * 0.5) * zoom);
     const originX = (-camX - cw * 0.5) * zoom;
@@ -3745,11 +3746,11 @@ export class WebglDemonSlayerVfxOverlay {
       if (!slot.active) continue;
 
       if (slot.ending) {
-        slot.fadeElapsed += dt;
+        slot.fadeElapsed += ribbonDt;
       } else {
         // Age old samples slightly during long sweeps so tail flows forward organically
         for (let s = 0; s < slot.samples.length; s++) {
-          slot.samples[s].ageSec += dt;
+          slot.samples[s].ageSec += ribbonDt;
         }
         while (slot.samples.length > 4 && slot.samples[0].ageSec > 0.24) {
           slot.samples.shift();
@@ -3781,7 +3782,7 @@ export class WebglDemonSlayerVfxOverlay {
     // 1. Slash Ribbons
     for (let i = this.ribbons.length - 1; i >= 0; i--) {
       const r = this.ribbons[i];
-      r.life += dt;
+      r.life += ribbonDt;
       const norm = r.life / Math.max(0.01, r.maxLife);
       if (norm >= 1) {
         this.disposeRibbon(r);
@@ -3806,7 +3807,7 @@ export class WebglDemonSlayerVfxOverlay {
     // 2. Agni Hinokami Continuous Calligraphic Fire Vortex
     for (let i = this.solarWheels.length - 1; i >= 0; i--) {
       const w = this.solarWheels[i];
-      w.life += dt;
+      w.life += ribbonDt;
       const norm = w.life / Math.max(0.01, w.maxLife);
       if (norm >= 1) {
         this.disposeSolarWheel(w);
@@ -3829,7 +3830,7 @@ export class WebglDemonSlayerVfxOverlay {
     // 3. Varuna Sculpted 3D Water Dragon + Hokusai Clawed Wave Wake
     for (let i = this.waterDragons.length - 1; i >= 0; i--) {
       const d = this.waterDragons[i];
-      d.life += dt;
+      d.life += ribbonDt;
       const norm = d.life / Math.max(0.01, d.maxLife);
       if (norm >= 1) {
         this.disposeWaterDragon(d);
@@ -3837,7 +3838,7 @@ export class WebglDemonSlayerVfxOverlay {
         continue;
       }
       const drift = d.fromBlade ? THREE.MathUtils.smoothstep(norm, 0.29, 0.83) : 1;
-      const distance = d.speed * dt * (1 - norm * 0.45) * drift;
+      const distance = d.speed * ribbonDt * (1 - norm * 0.45) * drift;
       d.worldX += Math.cos(d.angle) * distance;
       d.worldY += Math.sin(d.angle) * distance * 0.72;
       const grow = zoom * (0.72 + Math.sin(Math.min(1, norm * 1.35) * Math.PI * 0.5) * 0.46);
@@ -3897,7 +3898,7 @@ export class WebglDemonSlayerVfxOverlay {
     // Carry the whole Vayu stroke outward as one shape.
     for (let i = this.windGales.length - 1; i >= 0; i--) {
       const g = this.windGales[i];
-      g.life += dt;
+      g.life += ribbonDt;
       const norm = g.life / Math.max(0.01, g.maxLife);
       if (norm >= 1) {
         this.disposeWindGale(g);

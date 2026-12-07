@@ -410,18 +410,19 @@ export function setupSharedStudioLightingRig(
   scene: THREE.Scene,
   distanceScale = 1.0
 ): SharedStudioRigLights {
-  const ambient = new THREE.HemisphereLight(0xb0bef0, 0x493026, 1.1);
+  // Deep Arkham indigo-obsidian hemisphere shadow floor so characters have stark lit/shadow contrast
+  const ambient = new THREE.HemisphereLight(0x6c7ab8, 0x0c070b, 0.34);
   scene.add(ambient);
 
-  const keyLight = new THREE.DirectionalLight(0xffdfb5, 2.18);
-  keyLight.position.set(3.0 * distanceScale, 5.4 * distanceScale, 2.4 * distanceScale);
+  const keyLight = new THREE.DirectionalLight(0xffe5c0, 2.58);
+  keyLight.position.set(3.2 * distanceScale, 5.6 * distanceScale, 2.2 * distanceScale);
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xc2d4f2, 0.34);
-  fillLight.position.set(-3.2 * distanceScale, 2.4 * distanceScale, 2.0 * distanceScale);
+  const fillLight = new THREE.DirectionalLight(0x7c94c8, 0.14);
+  fillLight.position.set(-3.2 * distanceScale, 2.2 * distanceScale, 2.0 * distanceScale);
   scene.add(fillLight);
 
-  const rimLight = new THREE.DirectionalLight(0xff722c, 1.35);
+  const rimLight = new THREE.DirectionalLight(0xff7d34, 1.72);
   rimLight.position.set(0.0, 3.6 * distanceScale, -3.8 * distanceScale);
   scene.add(rimLight);
 
@@ -559,13 +560,13 @@ export function applyHadesCelShadingToHierarchy(
                 `
                 #include <lights_fragment_end>
                 float celLum = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114));
-                float celTargetLum = celLum > 0.42 ? 1.04 : (celLum > 0.16 ? 0.82 : 0.60);
+                float celTargetLum = celLum > 0.42 ? 1.14 : (celLum > 0.14 ? 0.68 : 0.24);
                 vec3 celChroma = reflectedLight.directDiffuse / max(celLum, 0.04);
-                vec3 celQuant = celLum > 0.004 ? celChroma * min(celTargetLum, celLum * 1.18 + 0.24) : vec3(0.0);
+                vec3 celQuant = celLum > 0.003 ? celChroma * min(celTargetLum, celLum * 1.12 + 0.06) : vec3(0.0);
                 reflectedLight.directDiffuse = mix(
                   reflectedLight.directDiffuse,
                   celQuant,
-                  0.92
+                  0.94
                 );
                 `
               )
@@ -575,7 +576,7 @@ export function applyHadesCelShadingToHierarchy(
                 vec3 celViewDir = normalize(vViewPosition);
                 float celNdotV = clamp(dot(normalize(vNormal), celViewDir), 0.0, 1.0);
                 float celRimRaw = pow(1.0 - celNdotV, uRimPower);
-                float celRimStep = smoothstep(0.56, 0.78, celRimRaw);
+                float celRimStep = smoothstep(0.60, 0.72, celRimRaw);
                 gl_FragColor.rgb = gl_FragColor.rgb * 1.04 + uRimColor * celRimStep * uRimStrength;
                 gl_FragColor.rgb = mix(gl_FragColor.rgb, uFlashColor, clamp(uFlashMix * (0.45 + 0.55 * celRimStep), 0.0, 0.85));
                 #include <dithering_fragment>

@@ -4260,12 +4260,13 @@ export default function KaliyugaArena() {
     }
     if (p.action !== 'idle' && p.action !== 'light_attack' && p.action !== 'dodge') {
       const frameInfo = computeActionFramePhase(p.action, p.actionTimer, p.actionDuration);
-      if (frameInfo.canBufferNext && !frameInfo.canChainImmediately) {
-        sim.input.bufferedAction = 'parry';
-        sim.input.bufferTimer = INPUT_BUFFER_WINDOW_SEC;
+      if (frameInfo.phase !== 'recovery' && !frameInfo.canChainImmediately) {
+        if (frameInfo.canBufferNext) {
+          sim.input.bufferedAction = 'parry';
+          sim.input.bufferTimer = INPUT_BUFFER_WINDOW_SEC;
+        }
         return;
       }
-      if (!frameInfo.canChainImmediately) return;
     }
     abortActiveStrike();
     const boonMods = computeBoonModifiers(sim.activeBoons);
@@ -5403,8 +5404,12 @@ export default function KaliyugaArena() {
             sim.cameraShakeTrauma = heavyHitRes.clampedCameraTrauma;
             sim.cameraKickX += heavyHitRes.cameraKickX;
             sim.cameraKickY += heavyHitRes.cameraKickY;
-            e.scaleX = 1.14;
-            e.scaleY = 0.86;
+            p.vx += Math.cos(kAngle) * -32;
+            p.vy += Math.sin(kAngle) * -22;
+            p.scaleX = 1.09;
+            p.scaleY = 0.91;
+            e.scaleX = 1.18;
+            e.scaleY = 0.82;
 
             if (boonMods.scorchDps > 0) {
               e.scorchTimer = 3.0;
@@ -6013,8 +6018,16 @@ export default function KaliyugaArena() {
             }
             sim.hitstopTimer = Math.max(sim.hitstopTimer, hitRes.hitstopSec);
             sim.cameraShakeTrauma = hitRes.clampedCameraTrauma;
-            e.scaleX = activeFinisherSpec ? 1.12 : 1.04;
-            e.scaleY = activeFinisherSpec ? 0.88 : 0.96;
+            sim.cameraKickX += hitRes.cameraKickX;
+            sim.cameraKickY += hitRes.cameraKickY;
+            if (isComboFinisher) {
+              p.vx += Math.cos(kAngle) * -24;
+              p.vy += Math.sin(kAngle) * -16;
+            }
+            p.scaleX = isComboFinisher ? 1.07 : 1.03;
+            p.scaleY = isComboFinisher ? 0.93 : 0.97;
+            e.scaleX = activeFinisherSpec ? 1.15 : 1.07;
+            e.scaleY = activeFinisherSpec ? 0.85 : 0.93;
 
             // Nezha Boon: Samadhi Scorch DoT
             if (boonMods.scorchDps > 0) {
@@ -10560,8 +10573,8 @@ export default function KaliyugaArena() {
           p.action === 'execute' ||
           p.slashArcAlpha > 0.35;
         if (isActiveElementalStrike) {
-          const rGlow = 124;
-          const gAlpha = 0.11;
+          const rGlow = 104;
+          const gAlpha = 0.06;
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           const pg = ctx.createRadialGradient(p.x, p.y - 8, 6, p.x, p.y - 8, rGlow);
@@ -11254,7 +11267,7 @@ export default function KaliyugaArena() {
                 boss3d &&
                 boss3d.updateAndRender({
                   kind: bossType,
-                  dt: simDt > 0 ? simDt : dt,
+                  dt: sim.hitstopTimer > 0 ? 0 : (simDt > 0 ? simDt : dt),
                   vx: e.vx,
                   vy: e.vy,
                   facing: e.facing,
@@ -11772,7 +11785,7 @@ export default function KaliyugaArena() {
           const rendered3D =
             rudra3d &&
             rudra3d.updateAndRender({
-              dt: simDt > 0 ? simDt : dt,
+              dt: sim.hitstopTimer > 0 ? 0 : (simDt > 0 ? simDt : dt),
               vx: p.vx,
               vy: p.vy,
               facingX: p.lastMoveDirX || p.facing,
@@ -11821,7 +11834,7 @@ export default function KaliyugaArena() {
               comboStep: p.comboStep,
               transformTimer: p.transformTimer,
               nowMs: now,
-              dt: simDt > 0 ? simDt : dt,
+              dt: sim.hitstopTimer > 0 ? 0 : (simDt > 0 ? simDt : dt),
               palette: 'crimson_gold',
             });
             if (susanooCanvas && susanoo3d) {
@@ -12265,7 +12278,7 @@ export default function KaliyugaArena() {
 
       // 9.8. From-Scratch Ufotable Demon Slayer Three.js GLSL VFX + Cinema Spotlight Dimmer + Selective GPU HDR Bloom!
       const webglVfx = webglDemonSlayerVfxRef.current;
-      if (webglVfx && webglVfx.updateAndRender(dt, sim.camX, sim.camY, 1, cw, ch)) {
+      if (webglVfx && webglVfx.updateAndRender(dt, sim.camX, sim.camY, 1, cw, ch, sim.hitstopTimer > 0)) {
         const spotlightDim = webglVfx.getUltimateSpotlightAlpha();
         if (spotlightDim > 0.01) {
           ctx.save();
@@ -12336,22 +12349,22 @@ export default function KaliyugaArena() {
           null,
           ashIntensity * (sim.graphicsSettings.volumetricFog ? 1 : 0.4)
         );
-        // Framing obsidian edge vignette (protects natural prototype lighting in central combat space)
+        // Arkham obsidian peripheral depth vignette so lantern & Demon Slayer VFX explode off dark stone
         const dreadBoost =
           sim.storyFlags.rageUses >= mood.corruptionWhisperThreshold || (activeBoss && activeBoss.phase >= 2)
-            ? 0.07
+            ? 0.12
             : 0;
-        const edgeAlpha = Math.min(0.40, mood.vignetteOpacity * 0.72 + dreadBoost);
+        const edgeAlpha = Math.min(0.64, mood.vignetteOpacity * 1.24 + dreadBoost);
         const vig = ctx.createRadialGradient(
           cw * 0.5,
           ch * 0.48,
-          Math.max(cw, ch) * 0.42,
+          Math.max(cw, ch) * 0.34,
           cw * 0.5,
           ch * 0.48,
-          Math.max(cw, ch) * 0.80
+          Math.max(cw, ch) * 0.78
         );
         vig.addColorStop(0, 'rgba(6, 5, 9, 0)');
-        vig.addColorStop(0.68, `rgba(6, 5, 9, ${(edgeAlpha * 0.36).toFixed(3)})`);
+        vig.addColorStop(0.58, `rgba(7, 6, 12, ${(edgeAlpha * 0.48).toFixed(3)})`);
         vig.addColorStop(1, `rgba(4, 3, 7, ${edgeAlpha.toFixed(3)})`);
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, cw, ch);
