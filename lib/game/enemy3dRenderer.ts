@@ -766,14 +766,18 @@ export function bindTexturedGeometryToSkeleton(
   });
 
   const simpGrid = 56;
-  const simpMin = 32000;
+  const simpMin = 36000;
+  const countTriangles = (geo: THREE.BufferGeometry): number =>
+    geo.index ? Math.floor(geo.index.count / 3) : Math.floor((geo.attributes.position?.count ?? 0) / 3);
+  const maybeSimplify = (geo: THREE.BufferGeometry): THREE.BufferGeometry =>
+    countTriangles(geo) > simpMin ? simplifyBufferGeometry(geo, simpGrid, simpMin) : geo;
 
   if (!riggedSkinned) {
     riggedRoot.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         const m = child as THREE.Mesh;
         m.frustumCulled = false;
-        m.geometry = simplifyBufferGeometry(m.geometry, simpGrid, simpMin);
+        m.geometry = maybeSimplify(m.geometry);
         m.material = material;
       }
     });
@@ -785,7 +789,7 @@ export function bindTexturedGeometryToSkeleton(
   const rGeo = rMesh.geometry;
   const rPos = rGeo.attributes.position;
 
-  if (texturedRoot && riggedRoot !== texturedRoot && rPos) {
+  if (!rGeo.attributes.uv && texturedRoot && riggedRoot !== texturedRoot && rPos) {
     let texMesh: THREE.Mesh | null = null;
     texturedRoot.traverse((child) => {
       if ((child as THREE.Mesh).isMesh && !texMesh) {
@@ -800,12 +804,12 @@ export function bindTexturedGeometryToSkeleton(
         if (rPos.count === tPos.count) {
           // PATH 1: Exact 1:1 vertex count match — direct UV attribute copy onto native SkinnedMesh!
           rGeo.setAttribute('uv', tUv);
-          rMesh.geometry = simplifyBufferGeometry(rGeo, simpGrid, simpMin);
+          rMesh.geometry = maybeSimplify(rGeo);
           rMesh.material = material;
           return;
         } else if (rGeo.attributes.skinIndex && rGeo.attributes.skinWeight) {
           // PATH 2: Bind the simplified *_texture.fbx mesh (keeping 100% of its native UV islands)
-          const simpTexGeo = simplifyBufferGeometry(tGeo, simpGrid, simpMin);
+          const simpTexGeo = maybeSimplify(tGeo);
           rMesh.geometry = transferSkinWeightsViaSpatialGrid(rGeo, simpTexGeo);
           rMesh.material = material;
           return;
@@ -814,8 +818,8 @@ export function bindTexturedGeometryToSkeleton(
     }
   }
 
-  // PATH 3: Native SkinnedMesh with its own embedded UVs (Dundubhi & Vrikodara)
-  rMesh.geometry = simplifyBufferGeometry(rGeo, simpGrid, simpMin);
+  // PATH 3: Native SkinnedMesh with its own embedded UVs (Blender-polished Rudra/Dundubhi/Vrikodara)
+  rMesh.geometry = maybeSimplify(rGeo);
   rMesh.material = material;
 }
 
@@ -842,9 +846,9 @@ export class Enemy3DRenderer {
     this.scene = new THREE.Scene();
 
     // Tightened Demon Slayer camera framing so enemy faces, horns, and weapons read sharply
-    this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-    this.camera.position.set(0, 1.98, 4.22);
-    this.camera.lookAt(0, 0.80, 0);
+    this.camera = new THREE.PerspectiveCamera(33, 1, 0.1, 100);
+    this.camera.position.set(0, 1.74, 3.68);
+    this.camera.lookAt(0, 0.76, 0);
     this.footAnchorRatio = computeCameraFootAnchorRatio(this.camera, 0);
 
     // Unified Hades Studio Lighting Rig (shared key/fill/warm-rim across Rudra, Enemies & Bosses)

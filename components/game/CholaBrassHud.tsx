@@ -117,13 +117,13 @@ export default function CholaBrassHud({
           </div>
 
           {/* Carved Chola-Brass Prana (Vitality) Bar */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <span className="font-display font-bold text-[#e6ba63] text-[10px] tracking-wider">
               PRANA
             </span>
-            <div className="w-28 sm:w-32 h-3 bg-[#1a0a0d] border border-[#c8963e]/80 relative overflow-hidden">
+            <div className="w-32 sm:w-40 h-3.5 bg-[#1a0a0d] border border-[#c8963e]/85 relative overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-[#7e111b] via-[#be1e2d] to-[#ea4c3b]"
+                className="h-full bg-gradient-to-r from-[#8c1320] via-[#d12434] to-[#f25c46] transition-[width] duration-150"
                 style={{ width: `${hpPct}%` }}
               />
               {/* Carved brass tick marks */}
@@ -194,8 +194,8 @@ export default function CholaBrassHud({
           )}
         </div>
 
-        {/* Row 3: Sharp-Beveled Tala-Patra Combat Action Bar */}
-        <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-[#c8963e]/30 text-[10px] whitespace-nowrap">
+        {/* Row 3: Clean Iconic Chola Combat Action Bar */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#c8963e]/30 text-[10px] whitespace-nowrap">
           <button
             type="button"
             tabIndex={-1}
@@ -204,11 +204,11 @@ export default function CholaBrassHud({
               e.currentTarget.blur();
               onHeal();
             }}
-            className="flex items-center gap-1 px-1.5 py-1 bg-[#161012] border border-[#c8963e]/60 hover:border-[#f7df99] cursor-pointer"
+            className="flex items-center gap-1 px-2 py-1 bg-[#161012] border border-[#c8963e]/65 hover:border-[#f7df99] cursor-pointer"
             title="Sip Amrita Kalasha [H]"
           >
             <span className="text-[#d4a548] font-bold">[H]</span>
-            <span className={gourdSips > 0 ? 'font-bold text-[#f5ebd6]' : 'text-[#7a6f5d]'}>
+            <span className={gourdSips > 0 ? 'font-bold text-[#3ee0a8]' : 'text-[#7a6f5d]'}>
               {gourdSips}/{maxGourdSips}
             </span>
           </button>
@@ -221,7 +221,7 @@ export default function CholaBrassHud({
               e.currentTarget.blur();
               onCycleStance();
             }}
-            className="flex items-center gap-1 px-1.5 py-1 bg-[#18120c] border border-[#c8963e]/60 hover:border-[#f7df99] cursor-pointer"
+            className="flex items-center gap-1 px-2 py-1 bg-[#18120c] border border-[#c8963e]/65 hover:border-[#f7df99] cursor-pointer"
             title="Cycle Parashu Stance [1 / 2 / 3]"
           >
             <Swords className="w-3 h-3 text-[#d4a548]" />
@@ -238,11 +238,11 @@ export default function CholaBrassHud({
               e.currentTarget.blur();
               onWaterDragon();
             }}
-            className="flex items-center gap-1 px-1.5 py-1 border font-bold cursor-pointer bg-[#121015] border-[#c8963e]/55 text-[#f3ead8] hover:border-[#38bdf8]"
+            className="flex items-center gap-1 px-2 py-1 border font-bold cursor-pointer bg-[#10161e] border-[#38bdf8]/65 text-[#e0f7ff] hover:border-[#67e8f9]"
             title="Varuna Tenth Form: Painterly Water Dragon [4]"
           >
             <Waves className="w-3 h-3 text-[#67e8f9]" />
-            <span>[4] WATER</span>
+            <span>[4] VARUNA</span>
           </button>
 
           {/* [Z] KALA-BHAIRAVA SUSANOO RAGE SEAL */}

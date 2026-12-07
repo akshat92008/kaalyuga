@@ -1172,7 +1172,7 @@ function buildElementalStrokeGeometry(
   const positions: number[] = [];
   const uv: number[] = [];
   const indices: number[] = [];
-  const steps = 36;
+  const steps = 72;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const center = sampleElementalStroke(element, t, reach, lane, fromBlade);
@@ -1440,9 +1440,9 @@ export class WebglDemonSlayerVfxOverlay {
         this.bloomComposer.addPass(renderPass);
         this.bloomPass = new UnrealBloomPass(
           new THREE.Vector2(halfW, halfH),
-          0.78, // luminous 8K Ufotable HDR selective glow on white-hot cores
-          0.48, // rich optical halation radius
-          1.02  // HDR-only threshold: black sumi-e outlines & mid-tones stay razor-sharp!
+          0.56, // crisp selective HDR glow on white-hot cores without washing out characters
+          0.36, // focused optical halation radius
+          1.08  // HDR-only threshold: sumi-e outlines & armor silhouettes stay razor-sharp
         );
         this.bloomComposer.addPass(this.bloomPass);
       }
@@ -1762,7 +1762,7 @@ export class WebglDemonSlayerVfxOverlay {
     if (safeW === this.width && safeH === this.height) return;
     this.width = safeW;
     this.height = safeH;
-    const auxScale = this.isSoftwareGl ? 0.75 : 1;
+    const auxScale = 1;
     this.backCanvas.width = Math.max(160, Math.round(safeW * auxScale));
     this.backCanvas.height = Math.max(120, Math.round(safeH * auxScale));
     this.floorCanvas.width = Math.max(160, Math.round(safeW * auxScale));
@@ -1775,7 +1775,7 @@ export class WebglDemonSlayerVfxOverlay {
 
     if (this.renderer) {
       const pr = this.isSoftwareGl
-        ? 0.75
+        ? 1
         : Math.min(window.devicePixelRatio || 1, QUALITY_PIXEL_RATIO[this.qualityPreset]);
       this.renderer.setPixelRatio(pr);
       this.renderer.setSize(safeW, safeH, false);
@@ -2186,16 +2186,16 @@ export class WebglDemonSlayerVfxOverlay {
     fromBlade?: boolean;
   }): void {
     const palette = 'hinokami';
-    const reach = THREE.MathUtils.clamp(opts.radius, 128, opts.cast ? 220 : 187);
+    const reach = THREE.MathUtils.clamp(opts.radius, 128, opts.cast ? 216 : 182);
     this.spawnSlashRibbon({
       ...opts,
       radius: reach * 0.87,
-      width: opts.cast ? 118 : 96,
-      arcSpan: opts.cast ? 2.94 : 2.41,
+      width: opts.cast ? 112 : 90,
+      arcSpan: opts.cast ? 3.18 : 2.54,
       withBackWrap: opts.cast,
       tiltX: 0.38,
       tiltY: -0.15,
-      spinRate: opts.fromBlade ? 0.42 : 0.7,
+      spinRate: opts.fromBlade ? 0.42 : 0.72,
       launchPull: opts.fromBlade ? 0.48 : undefined,
       palette,
       painterlyAgni: true,
@@ -2203,24 +2203,24 @@ export class WebglDemonSlayerVfxOverlay {
     const tipX = opts.x + Math.cos(opts.angle) * reach * 0.62;
     const tipY = opts.y + Math.sin(opts.angle) * reach * 0.62;
     this.spawnGroundLightBounce({
-      x: tipX, y: tipY + 22, radius: reach * 0.76,
-      duration: 1.2, intensity: opts.cast ? 1.05 : 0.75, palette,
+      x: tipX, y: tipY + 22, radius: reach * 0.72,
+      duration: 0.95, intensity: opts.cast ? 0.92 : 0.68, palette,
     });
     this.spawnElementalParticles({
       x: tipX, y: tipY, angle: opts.angle, spread: 1.75,
-      count: 28, speed: opts.cast ? 340 : 260, kind: 'spark_needle', palette,
+      count: 26, speed: opts.cast ? 345 : 265, kind: 'spark_needle', palette,
     });
     this.spawnElementalParticles({
       x: tipX, y: tipY, angle: opts.angle - 0.44, spread: 2.15,
-      count: 10, speed: 124, kind: 'soot_flake', palette,
+      count: 14, speed: 128, kind: 'soot_flake', palette,
     });
     if (opts.cast || !opts.fromBlade) {
       this.spawnCleanFlipbook({
         kind: 'molten_burst',
         x: tipX,
         y: tipY + 6,
-        size: opts.cast ? 210 : 148,
-        duration: 0.42,
+        size: opts.cast ? 172 : 126,
+        duration: 0.36,
         rotRad: -opts.angle,
         additive: false,
         zDepth: 27,
@@ -2710,30 +2710,32 @@ export class WebglDemonSlayerVfxOverlay {
     const mats: THREE.MeshBasicMaterial[] = [];
     const geos: THREE.BufferGeometry[] = [];
 
-    const outerGeo = buildStarburstPolygonGeometry(4, 34, 4.5);
+    const outerGeo = buildStarburstPolygonGeometry(4, 18, 1.2);
     const outerMat = new THREE.MeshBasicMaterial({
-      color: pal.mid.clone().multiplyScalar(1.35),
+      color: pal.mid.clone().multiplyScalar(1.2),
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.78,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     const outerMesh = new THREE.Mesh(outerGeo, outerMat);
-    outerMesh.rotation.z = 0.22;
+    outerMesh.scale.set(1.45, 0.52, 1);
+    outerMesh.rotation.z = 0.18;
     outerMesh.position.z = 26;
 
-    const coreGeo = buildStarburstPolygonGeometry(4, 22, 3.2);
+    const coreGeo = buildStarburstPolygonGeometry(4, 11, 0.9);
     const coreMat = new THREE.MeshBasicMaterial({
-      color: pal.core.clone().multiplyScalar(1.5),
+      color: pal.core.clone().multiplyScalar(1.35),
       transparent: true,
-      opacity: 0.98,
+      opacity: 0.95,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-    coreMesh.rotation.z = 0.22;
+    coreMesh.scale.set(1.5, 0.56, 1);
+    coreMesh.rotation.z = 0.18;
     coreMesh.position.z = 27;
 
     group.add(outerMesh, coreMesh);
@@ -2747,9 +2749,9 @@ export class WebglDemonSlayerVfxOverlay {
       geos,
       worldX: opts.x,
       worldY: opts.y,
-      maxScale: opts.scale ?? 0.68,
+      maxScale: Math.min(0.42, opts.scale ?? 0.34),
       life: 0,
-      maxLife: 0.15,
+      maxLife: 0.095,
     });
   }
 
@@ -2767,32 +2769,35 @@ export class WebglDemonSlayerVfxOverlay {
       if (oldest) this.disposeWindGale(oldest);
     }
 
-    const reach = THREE.MathUtils.clamp((opts.radius ?? 230) * 0.92, 116, 256);
+    const reach = THREE.MathUtils.clamp((opts.radius ?? 230) * 0.94, 122, 260);
     const geometry = buildElementalStrokeGeometry('wind', reach, 0, opts.fromBlade);
-    const material = createRibbonMaterial(RIBBON_PALETTES.wind, 3, 0.98, true, THREE.NormalBlending);
+    const material = createRibbonMaterial(RIBBON_PALETTES.wind, 3, 0.94, true, THREE.NormalBlending);
     material.uniforms.uCrestStyle.value = 2;
     const sweep = new THREE.Mesh(geometry, material);
     sweep.rotation.z = -opts.angle;
     this.scene.add(sweep);
 
-    // Secondary staggered jade/silver outer wind shear blade for multi-layered Sanemi silhouette
-    const outerGeometry = buildElementalStrokeGeometry('wind', reach * 1.08, 1, opts.fromBlade);
-    const outerMaterial = createRibbonMaterial(RIBBON_PALETTES.wind, 3, 0.84, true, THREE.NormalBlending);
+    // Secondary staggered jade/silver outer wind shear blade for sweeping multi-ribbon air current
+    const outerGeometry = buildElementalStrokeGeometry('wind', reach * 1.12, 1, opts.fromBlade);
+    const outerMaterial = createRibbonMaterial(RIBBON_PALETTES.wind, 3, 0.78, true, THREE.NormalBlending);
     outerMaterial.uniforms.uCrestStyle.value = 2;
     const outerMesh = new THREE.Mesh(outerGeometry, outerMaterial);
-    outerMesh.rotation.z = -opts.angle + 0.08;
+    outerMesh.rotation.z = -opts.angle - 0.14;
     outerMesh.position.z = -2;
     this.scene.add(outerMesh);
 
     this.windGales.push({
       sweep, outerMesh, angle: opts.angle, worldX: opts.x, worldY: opts.y, reach, wakeStep: 0, fromBlade: opts.fromBlade ?? false,
-      life: 0, maxLife: opts.duration ?? 0.62,
+      life: 0, maxLife: opts.duration ?? 0.58,
     });
 
     const x = opts.x + Math.cos(opts.angle) * reach * 0.66;
     const y = opts.y + Math.sin(opts.angle) * reach * 0.66;
+    this.spawnElementalParticles({
+      x, y, angle: opts.angle, spread: 1.15, count: 14, speed: 320, palette: 'wind', kind: 'spark_needle',
+    });
     this.spawnGroundLightBounce({
-      x, y: y + 20, radius: 90, palette: 'wind', duration: 0.43, intensity: 0.46,
+      x, y: y + 20, radius: 86, palette: 'wind', duration: 0.40, intensity: 0.42,
     });
   }
 
@@ -3258,19 +3263,19 @@ export class WebglDemonSlayerVfxOverlay {
     const mode = paletteModeIndex(palette);
     const atlasTex = pickAtlasTextureForPalette(this.atlas, palette);
     const maxRadius = opts.radius ?? 215;
-    const count = Math.max(2, Math.min(4, opts.ringCount ?? 3));
+    const count = Math.max(1, Math.min(2, opts.ringCount ?? 2));
 
     const group = new THREE.Group();
     const rings: ActiveWebglCyclone['rings'] = [];
     for (let i = 0; i < count; i++) {
-      const torus = new THREE.TorusGeometry(maxRadius * (0.58 + i * 0.22), 24 + i * 7, 8, 36);
+      const torus = new THREE.TorusGeometry(maxRadius * (0.64 + i * 0.24), 10 + i * 3, 8, 36);
       const mat = createRibbonMaterial(
         pal,
         mode,
-        0.94 - i * 0.08,
+        0.54 - i * 0.14,
         true,
         THREE.NormalBlending,
-        1.32,
+        1.16,
         atlasTex,
         2.0,
         2.2
@@ -3972,9 +3977,9 @@ export class WebglDemonSlayerVfxOverlay {
 
       const sx = toScreenX(c.worldX);
       const sy = toScreenY(c.worldY);
-      const expand = (0.58 + Math.sin(Math.min(1, norm * 1.15) * Math.PI * 0.5) * 0.55) * zoom;
+      const expand = (0.68 + norm * 0.62) * zoom;
       c.group.position.set(sx, sy, 15);
-      c.group.scale.set(expand, expand * 0.72, expand);
+      c.group.scale.set(expand, expand * 0.62, expand);
 
       for (const ring of c.rings) {
         ring.mesh.rotation.x += ring.spinX * dt;

@@ -318,8 +318,8 @@ export class Boss3DRenderer {
 
     this.scene = new THREE.Scene();
 
-    // Tightened 2.5D Demon Slayer Dimetric Orthographic Camera so Dundubhi & Vrikodara fill ~74% vertically with razor detail
-    const frustumHalf = 114;
+    // Tightened 2.5D Demon Slayer Dimetric Orthographic Camera so Dundubhi & Vrikodara fill ~82% vertically with razor detail
+    const frustumHalf = 104;
     this.camera = new THREE.OrthographicCamera(
       -frustumHalf,
       frustumHalf,
@@ -328,7 +328,7 @@ export class Boss3DRenderer {
       1,
       1200
     );
-    this.camera.position.set(0, 148, 380);
+    this.camera.position.set(0, 138, 360);
     this.camera.lookAt(0, 74, 0);
     this.footAnchorRatio = computeCameraFootAnchorRatio(this.camera, 0);
 
@@ -644,33 +644,47 @@ export class Boss3DRenderer {
    * - Exact clips: `idle`, `run`, `charge`, `gore` (`mutant swiping`), `slam` (`mutant jump attack`),
    *   `roar` (`mutant roaring`), `stagger` (`mutant flexing muscles`), and `death` (`mutant dying`)
    */
+  protected async loadLocalOrFallbackFbx(
+    localUrl: string,
+    fallbackUrl: string,
+    cacheable = false
+  ): Promise<THREE.Group> {
+    const local = await loadFbxCached(localUrl, cacheable).catch(() => null);
+    if (local) return local;
+    return loadFbxCached(fallbackUrl, cacheable);
+  }
+
+  protected async loadLocalOrFallbackTex(
+    localUrl: string,
+    fallbackUrl: string,
+    isColor = true
+  ): Promise<THREE.Texture | null> {
+    const local = await this.loadTex(localUrl, isColor).catch(() => null);
+    if (local) return local;
+    return this.loadTex(fallbackUrl, isColor);
+  }
+
   private async loadDundubhiRig(): Promise<void> {
     try {
       this.loadProgress = Math.max(this.loadProgress, 15);
       // Phase 1 (Fast First Paint): Load ONLY base rig, textured mesh, idle clip & 4 PBR maps so Dundubhi renders in ~2-3s
       // Prefer local checked-out /kaalyuga/bellhorn/* assets for instant <200ms spawn; fallback to remote paths
-      const loadLocalOrFallbackFbx = async (localUrl: string, fallbackUrl: string, cacheable = false) => {
-        const local = await loadFbxCached(localUrl, cacheable).catch(() => null);
-        if (local) return local;
-        return loadFbxCached(fallbackUrl, cacheable);
-      };
-      const loadLocalOrFallbackTex = async (localUrl: string, fallbackUrl: string, isColor = true) => {
-        const local = await this.loadTex(localUrl, isColor).catch(() => null);
-        if (local) return local;
-        return this.loadTex(fallbackUrl, isColor);
-      };
-
       const [
         dundubhiGroup,
-        dundubhiTexGroup,
         mIdleFbx,
         dunBase,
       ] = await Promise.all([
-        loadLocalOrFallbackFbx('/kaalyuga/bellhorn/rigged.fbx', GAME_ASSETS.models3d.dundubhiFbx, false),
-        loadLocalOrFallbackFbx('/kaalyuga/bellhorn/textured.fbx', GAME_ASSETS.models3d.dundubhiTextureFbx, false).catch(() => null),
-        loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/idle.fbx', GAME_ASSETS.models3d.dundubhiAnims.idle, false).catch(() => null),
-        loadLocalOrFallbackTex('/kaalyuga/bellhorn/diffuse.png', GAME_ASSETS.models3d.dundubhiTex.baseColor, true),
+        this.loadLocalOrFallbackFbx('/kaalyuga/bellhorn/rigged.fbx', GAME_ASSETS.models3d.dundubhiFbx, false),
+        this.loadLocalOrFallbackFbx('/kaalyuga/anims/bellhorn/idle.fbx', GAME_ASSETS.models3d.dundubhiAnims.idle, false).catch(() => null),
+        this.loadLocalOrFallbackTex('/kaalyuga/bellhorn/diffuse.png', GAME_ASSETS.models3d.dundubhiTex.baseColor, true),
       ]);
+      let dunHasUv = false;
+      dundubhiGroup?.traverse((c) => {
+        if ((c as THREE.Mesh).isMesh && (c as THREE.Mesh).geometry?.attributes?.uv) dunHasUv = true;
+      });
+      const dundubhiTexGroup = dunHasUv
+        ? null
+        : await this.loadLocalOrFallbackFbx('/kaalyuga/bellhorn/textured.fbx', GAME_ASSETS.models3d.dundubhiTextureFbx, false).catch(() => null);
 
       if (this.disposed || !dundubhiGroup) return;
 
@@ -1167,29 +1181,41 @@ export class Boss3DRenderer {
       const wepBase = '/models/Meshy_AI_Bloodforged_Trident_A_1025041928_texture_fbx';
       const vAnims = GAME_ASSETS.models3d.vrikodaraAnims;
 
-      // Phase 1 (Fast First Paint): Load ONLY Vrikodara base rig, textured mesh, idle clip, Phase 1 Mace & base color textures
+      const localVrikFbx =
+        '/models/Meshy_AI_Crimson_Skull_Warlord_biped/Meshy_AI_Crimson_Skull_Warlord_biped_Animation_Running_withSkin.fbx';
+      const localVrikTex =
+        '/models/Meshy_AI_Crimson_Skull_Warlord_biped/Meshy_AI_Crimson_Skull_Warlord_biped_texture_0.png';
+      const localVrikIdleFbx = '/animations/pro_melee_axe/standing idle.fbx';
+
+      // Phase 1 (Fast First Paint): Load purely from local disk (<150ms!) so Vrikodara never falls back to 2D placeholder
       const [
         vrikodaraGroup,
-        vrikodaraTexGroup,
         vIdleFbx,
         maceFbx,
         vrikBase,
         maceTex,
       ] = await Promise.all([
-        loadFbxCached(GAME_ASSETS.models3d.vrikodaraFbx, false),
-        loadFbxCached(GAME_ASSETS.models3d.vrikodaraTextureFbx, false).catch(() => null),
-        loadFbxCached(vAnims.idle, false).catch(() => null),
-        loadFbxCached(GAME_ASSETS.models3d.embermawMaceFbx, true).catch(() => null),
-        this.loadTex(GAME_ASSETS.models3d.vrikodaraTex.baseColor, true),
-        this.loadTex(GAME_ASSETS.models3d.embermawMaceTex.baseColor, true),
+        this.loadLocalOrFallbackFbx(localVrikFbx, GAME_ASSETS.models3d.vrikodaraFbx, false),
+        this.loadLocalOrFallbackFbx(localVrikIdleFbx, vAnims.idle, false).catch(() => null),
+        loadFbxCached(GAME_ASSETS.models3d.tridentFbx, true).catch(() => null),
+        this.loadLocalOrFallbackTex(localVrikTex, GAME_ASSETS.models3d.vrikodaraTex.baseColor, true),
+        this.loadTex(GAME_ASSETS.models3d.tridentTex.baseColor, true).catch(() => null),
       ]);
+
+      let vrikHasUv = false;
+      vrikodaraGroup?.traverse((c) => {
+        if ((c as THREE.Mesh).isMesh && (c as THREE.Mesh).geometry?.attributes?.uv) vrikHasUv = true;
+      });
+      const vrikodaraTexGroup = vrikHasUv
+        ? null
+        : await loadFbxCached(GAME_ASSETS.models3d.vrikodaraTextureFbx, false).catch(() => null);
 
       if (this.disposed) return;
 
       const vrikStandingHipY = extractStandingHipY(vrikodaraGroup);
       const vrikRawBox = new THREE.Box3().setFromObject(vrikodaraGroup);
       const vrikRawH = Math.max(0.01, vrikRawBox.max.y - vrikRawBox.min.y);
-      const vrikScale = 148 / vrikRawH;
+      const vrikScale = 128 / vrikRawH;
 
       const vrikodaraRoot = new THREE.Group();
       vrikodaraGroup.scale.setScalar(vrikScale);
@@ -1210,7 +1236,7 @@ export class Boss3DRenderer {
         rimPower: 1.8,
       });
 
-      const liftedVrikBase = liftTextureToAnimeVibrancy(vrikBase, 1.26, 1.22);
+      const liftedVrikBase = liftTextureToAnimeVibrancy(vrikBase, 1.06, 1.18);
       if (liftedVrikBase) liftedVrikBase.userData.animeLifted = true;
       const vrikCharMat = createDemonSlayerCelMaterial({
         map: liftedVrikBase,
@@ -1614,7 +1640,8 @@ export class Boss3DRenderer {
     const rig = this.rigs[params.kind];
     if (!rig) return false;
 
-    if (this.activeKind !== params.kind) {
+    const switchedKind = this.activeKind !== params.kind;
+    if (switchedKind) {
       if (this.activeKind && this.rigs[this.activeKind]) {
         this.scene.remove(this.rigs[this.activeKind]!.root);
       }
@@ -1637,7 +1664,9 @@ export class Boss3DRenderer {
     this.elapsedTime += dt;
 
     // Frame-rate optimization: throttle software WebGL offscreen re-renders to 45 FPS while keeping main game at 60 FPS
+    // Never skip when switching between actors in the same frame (e.g. Savitri & Lohakara in Vaitarani Hub).
     if (
+      !switchedKind &&
       IS_SOFTWARE_WEBGL &&
       !params.isHitFlash &&
       !params.bypassSoftwareThrottle &&
@@ -1812,18 +1841,35 @@ export class Boss3DRenderer {
     // Advance base FBX animation mixer
     rig.mixer.update(dt);
 
-    // Apply Rudra-style upper-body weapon swing articulation on Vrikodara and Semi-Boss
-    if (params.kind === 'vrikodara' || params.kind === 'semi_boss') {
+    // Apply heavy kinetic anticipation coil & follow-through articulation across ALL bosses (including Dundubhi horn-gore & war-drum slam!)
+    if (params.kind === 'dundubhi') {
       if (params.aiState === 'windup') {
-        const w = params.windupProgress;
-        this.applyProceduralBossPose(rig.bones, -0.32 * w, -0.18 * w, -0.75 * w, -0.35 * w, -0.15 * w);
+        const w = Math.sin(Math.min(1, params.windupProgress) * Math.PI * 0.5);
+        // Horn-lowering charge crouch vs colossal chest-drum slam raise!
+        const spinePitch = params.attackKind === 'corridor' ? 0.28 * w : -0.34 * w;
+        const spineYaw = params.attackKind === 'cone' ? -0.36 * w : 0;
+        this.applyProceduralBossPose(rig.bones, spineYaw, spinePitch, 0, 0, 0);
       } else if (params.aiState === 'attack' || this.attackSwingTimer > 0) {
         const prog =
           this.attackSwingDuration > 0
             ? Math.min(1, 1 - this.attackSwingTimer / this.attackSwingDuration)
             : 0.5;
         const cleave = Math.sin(prog * Math.PI);
-        this.applyProceduralBossPose(rig.bones, 0.42 * cleave, 0.24 * cleave, 0.95 * cleave, 0.25 * cleave, 0.32 * cleave);
+        const strikePitch = params.attackKind === 'corridor' ? 0.34 * cleave : 0.42 * cleave;
+        const strikeYaw = params.attackKind === 'cone' ? 0.52 * cleave : 0;
+        this.applyProceduralBossPose(rig.bones, strikeYaw, strikePitch, 0, 0, 0);
+      }
+    } else if (params.kind === 'vrikodara' || params.kind === 'semi_boss') {
+      if (params.aiState === 'windup') {
+        const w = params.windupProgress;
+        this.applyProceduralBossPose(rig.bones, -0.44 * w, -0.26 * w, -0.82 * w, -0.40 * w, -0.18 * w);
+      } else if (params.aiState === 'attack' || this.attackSwingTimer > 0) {
+        const prog =
+          this.attackSwingDuration > 0
+            ? Math.min(1, 1 - this.attackSwingTimer / this.attackSwingDuration)
+            : 0.5;
+        const cleave = Math.sin(prog * Math.PI);
+        this.applyProceduralBossPose(rig.bones, 0.54 * cleave, 0.36 * cleave, 1.05 * cleave, 0.32 * cleave, 0.38 * cleave);
       }
     }
 
@@ -1840,13 +1886,14 @@ export class Boss3DRenderer {
 
     rig.root.rotation.y = quantizedYaw + spinYawOffset;
 
+    const isDundubhi = params.kind === 'dundubhi';
     const leanTarget =
       params.aiState === 'attack'
-        ? 0.14
+        ? (isDundubhi ? 0.22 : 0.18)
         : params.aiState === 'windup'
-          ? -0.07 * params.windupProgress
+          ? (params.attackKind === 'corridor' ? 0.16 : -0.14) * params.windupProgress
           : speed > 110
-            ? 0.10
+            ? 0.12
             : 0;
     rig.root.rotation.x = THREE.MathUtils.lerp(
       rig.root.rotation.x,
@@ -1860,7 +1907,6 @@ export class Boss3DRenderer {
     );
 
     // Clean 2D anime phase-tuned edge highlight + crisp hit flash
-    const isDundubhi = params.kind === 'dundubhi';
     const phaseRimHex =
       isDundubhi && !params.isParrying
         ? (params.phase >= 2 ? 0xff1f14 : 0xff451f)

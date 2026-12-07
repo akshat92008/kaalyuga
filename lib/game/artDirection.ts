@@ -242,9 +242,9 @@ export function resolveSpriteBakeSize(
   isSoftwareGl: boolean
 ): number {
   if (isSoftwareGl) return 256;
-  if (tier === 'ultra') return 384;
-  if (tier === 'high') return 320;
-  return 256;
+  if (tier === 'ultra') return 448;
+  if (tier === 'high') return 384;
+  return 288;
 }
 
 export function elementalPaletteToBounceHex(palette: DemonSlayerVfxPalette | string): number {

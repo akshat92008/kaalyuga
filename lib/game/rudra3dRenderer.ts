@@ -236,6 +236,32 @@ export function getRudraTransitionBlendSeconds(from: RudraAnimState, to: RudraAn
   return 0.11;
 }
 
+/** Trims full Mixamo combat clips to their explosive windup->strike->followthrough window while skipping already-trimmed clips. */
+function trimRudraCombatClip(
+  clip: THREE.AnimationClip,
+  key: string,
+  frameWindow?: [number, number]
+): THREE.AnimationClip {
+  if (!frameWindow || clip.duration <= 1.25) return clip;
+  const totalFrames = Math.max(2, Math.floor(clip.duration * 30));
+  if (frameWindow[1] >= totalFrames) return clip;
+  const s = Math.max(0, Math.min(totalFrames - 6, frameWindow[0]));
+  const e = Math.max(s + 6, Math.min(totalFrames, frameWindow[1]));
+  const sub = THREE.AnimationUtils.subclip(clip, key, s, e, 30);
+  sub.optimize();
+  return sub;
+}
+
+const RUDRA_CLIP_WINDOWS: Partial<Record<RudraAnimState, [number, number]>> = {
+  attack1: [34, 68],
+  attack2: [48, 88],
+  attack3: [16, 48],
+  heavy: [8, 42],
+  cast: [14, 52],
+  hurt: [2, 16],
+  dash: [1, 34],
+};
+
 // Exact 1:1 vertex match (493,632 verts === 493,632 verts) between Pro Melee Axe Pack rig & Ashen_Warborn texture FBX!
 const RUDRA_RIGGED_FBX_URL =
   '/kaalyuga/rudra/rigged.fbx';
@@ -346,10 +372,10 @@ export class Rudra3DRenderer {
     this.wrapper = new THREE.Group();
     this.scene.add(this.wrapper);
 
-    // Tightened Demon Slayer camera framing so Rudra's face, bronze armor, and Parashu fill the 384px frame crisply
-    this.camera = new THREE.PerspectiveCamera(31, 1, 0.1, 100);
-    this.camera.position.set(0, 1.82, 3.58);
-    this.camera.lookAt(0, 0.76, 0);
+    // Tightened Demon Slayer camera framing so Rudra's face, bronze armor, and Parashu fill ~82% of the frame crisply
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+    this.camera.position.set(0, 1.56, 3.06);
+    this.camera.lookAt(0, 0.72, 0);
     this.footAnchorRatio = computeCameraFootAnchorRatio(this.camera, 0);
 
     // Unified Demon Slayer Studio Key / Fill / Rim Rig with clean sunlit ivory anime rim
@@ -408,24 +434,33 @@ export class Rudra3DRenderer {
       return loadFbx(RUDRA_ANIM_URLS[state]);
     };
 
+    const hasEmbeddedUv = (root: THREE.Object3D | null): boolean => {
+      let found = false;
+      root?.traverse((c) => {
+        const m = c as THREE.Mesh;
+        if (m.isMesh && m.geometry?.attributes?.uv) found = true;
+      });
+      return found;
+    };
+
     Promise.all([
       loadFbx(RUDRA_RIGGED_FBX_URL),
-      loadFbx(RUDRA_TEXTURE_FBX_URL),
       loadFbx(PARASHU_WEAPON_FBX_URL),
       loadTex(RUDRA_DIFFUSE_URL),
       loadTex(PARASHU_DIFFUSE_URL),
       loadAnimWithLocalFirst('idle'),
       loadAnimWithLocalFirst('run'),
     ]).then(
-      ([
+      async ([
         riggedGroup,
-        texturedGroup,
         weaponGroup,
         diffuseMap,
         weaponDiffuseMap,
         idleAnimGroup,
         runAnimGroup,
       ]) => {
+        const texturedGroup =
+          riggedGroup && hasEmbeddedUv(riggedGroup) ? null : await loadFbx(RUDRA_TEXTURE_FBX_URL);
         const baseGroup = riggedGroup || texturedGroup;
         if (!baseGroup) {
           this.loadProgress = 1.0;
@@ -488,7 +523,12 @@ export class Rudra3DRenderer {
           weaponGroup.traverse((c) => {
             if ((c as THREE.Mesh).isMesh) {
               const wm = c as THREE.Mesh;
-              wm.geometry = simplifyBufferGeometry(wm.geometry, 56, 32000);
+              const triCount = wm.geometry.index
+                ? wm.geometry.index.count / 3
+                : (wm.geometry.attributes.position?.count ?? 0) / 3;
+              if (triCount > 16000) {
+                wm.geometry = simplifyBufferGeometry(wm.geometry, 56, 32000);
+              }
               wm.material = wepMat;
               wm.frustumCulled = false;
             }
@@ -589,7 +629,7 @@ export class Rudra3DRenderer {
         }
         const isSoft = isSoftwareWebGLRenderer();
         secondaryStates.forEach((state, idx) => {
-          const delayMs = isSoft ? 60 + idx * 90 : 30 + idx * 55;
+          const delayMs = isSoft ? 45 + idx * 65 : 20 + idx * 40;
           const schedule =
             typeof window !== 'undefined'
               ? (fn: () => void) => window.setTimeout(fn, delayMs)
@@ -609,8 +649,9 @@ export class Rudra3DRenderer {
               const rawClip = animGroup.animations[0];
               const cleanClip = buildStabilizedInPlaceClip(rawClip, baseGroup, this.standingHipY);
               if (cleanClip.tracks.length === 0) return;
+              const trimmed = trimRudraCombatClip(cleanClip, `rudra_${state}`, RUDRA_CLIP_WINDOWS[state]);
 
-              const action = this.mixer.clipAction(cleanClip);
+              const action = this.mixer.clipAction(trimmed);
               this.actions[state] = action;
               const prefix = `rudra:${state}:`;
               for (const k of Array.from(this.frameCache.keys())) {
@@ -817,8 +858,8 @@ export class Rudra3DRenderer {
       this.actions.idle;
 
     const clipDur = action ? Math.max(0.32, action.getClip().duration) : 1.0;
-    // Higher swing frame density (12 software / 24 GPU) + active cleave window [0.14..0.88] eliminates stalled axe swings
-    const steps = isSoft ? (isAttack ? 12 : 8) : isAttack ? 24 : 14;
+    // Higher swing frame density (16 software / 28 GPU) captures full anticipation coil, impact whip & follow-through
+    const steps = isSoft ? (isAttack ? 16 : 8) : isAttack ? 28 : 14;
 
     const { frame: stepIndex, timeSec: quantizedTime } = computeRudraBakedFrameTime(
       animTimeSec, clipDur, steps, isAction, isAttack
@@ -904,6 +945,7 @@ export class Rudra3DRenderer {
     }
     if (this.parashuAuraMat) {
       this.parashuAuraMat.uniforms.uTime.value = quantizedTime * 3.5;
+      this.parashuAuraMat.uniforms.uAuraIntensity.value = isAttack ? 0.36 : 0.0;
       if (susanooActive) {
         this.parashuAuraMat.uniforms.uMidColor.value.setHex(0xff4a1c);
         this.parashuAuraMat.uniforms.uOuterColor.value.setHex(0x990f1a);
@@ -927,8 +969,24 @@ export class Rudra3DRenderer {
     this.wrapper.rotation.z = 0;
     this.wrapper.position.y = 0;
 
-    // Distinct anime stance silhouette separation (cached cleanly per stance key!)
-    if (!susanooActive && !isAttack && state !== 'hurt') {
+    // Distinct anime stance silhouette + kinetic body-weight transfer (coil -> snap -> follow-through!)
+    if (!susanooActive && isAttack) {
+      const p01 = Math.max(0, Math.min(1, animTimeSec));
+      // Coil back during [0..0.28], explosive forward lunge + hip drop during [0.28..0.72], recover cleanly
+      const coil = p01 < 0.28 ? Math.sin((p01 / 0.28) * Math.PI) : 0;
+      const slam = p01 >= 0.24 ? Math.sin(Math.min(1, (p01 - 0.24) / 0.56) * Math.PI) : 0;
+      const heavyWeight = state === 'heavy' || state === 'cast' ? 1.55 : 1.0;
+      this.wrapper.position.y = coil * 0.03 * heavyWeight - slam * 0.095 * heavyWeight;
+      this.wrapper.rotation.x = -coil * 0.13 * heavyWeight + slam * 0.22 * heavyWeight;
+      this.wrapper.rotation.y += (state === 'attack2' ? 1 : -1) * (slam - coil * 0.65) * 0.24 * heavyWeight;
+      this.wrapper.rotation.z = (state === 'attack2' ? -0.08 : 0.08) * slam;
+    } else if (!susanooActive && state === 'dash') {
+      this.wrapper.position.y = -0.075;
+      this.wrapper.rotation.x = 0.24;
+    } else if (!susanooActive && state === 'hurt') {
+      this.wrapper.rotation.x = -0.22;
+      this.wrapper.position.y = 0.03;
+    } else if (!susanooActive && !isAttack && state !== 'hurt') {
       if (isThrust) {
         // Vajra: low coiled thunderclap dash-crouch
         this.wrapper.position.y = -0.065;

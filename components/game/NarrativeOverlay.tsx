@@ -26,6 +26,7 @@ interface NarrativeOverlayProps {
   stage: SliceStageId;
   storyFlags: StoryMemoryFlags;
   activeLookModal: LookObjectSpec | null;
+  isDebugMode?: boolean;
   difficulty?: CombatDifficulty;
   onChangeDifficulty?: (diff: CombatDifficulty) => void;
   lastRunSummary?: RunSummaryStats | null;
@@ -42,6 +43,7 @@ export function NarrativeOverlay({
   stage,
   storyFlags,
   activeLookModal,
+  isDebugMode = false,
   difficulty = 'normal',
   onChangeDifficulty,
   lastRunSummary,
@@ -160,6 +162,11 @@ export function NarrativeOverlay({
         <div className="max-w-5xl w-full mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center py-6">
           {/* Animated Cutscene Video / Scroll Plate (cycles through all 5 cutsceneVideos) */}
           <div className="lg:col-span-6 relative border-2 border-[#c89d46]/60 bg-[#120e10] shadow-[0_20px_70px_rgba(0,0,0,0.95)] overflow-hidden">
+            <img
+              src={scroll.artAssetUrl}
+              alt={scroll.title}
+              className="w-full h-72 md:h-96 object-cover contrast-115 brightness-95"
+            />
             {(() => {
               const scrollVideos = [
                 GAME_ASSETS.cutsceneVideos.cloudsStarry,
@@ -178,7 +185,7 @@ export function NarrativeOverlay({
                   playsInline
                   poster={scroll.artAssetUrl}
                   src={vUrl}
-                  className="w-full h-72 md:h-96 object-cover contrast-115 brightness-90"
+                  className="absolute inset-0 w-full h-full object-cover contrast-115 brightness-90"
                 />
               );
             })()}
@@ -310,6 +317,11 @@ export function NarrativeOverlay({
             : 'bg-[#060508] text-[#f5ebd6]'
         }`}
       >
+        <img
+          src={GAME_ASSETS.chambers.vaitaraniAshHub}
+          alt=""
+          className="fixed inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
+        />
         <video
           key={openingSceneVideos[openingSceneStep]}
           autoPlay
@@ -819,20 +831,24 @@ export function NarrativeOverlay({
             >
               SHRINE OF ASHEN KARMA
             </button>
-            <button
-              type="button"
-              onClick={() => onStartAct1Run(3)}
-              className="px-3 py-1.5 bg-[#1b1316] hover:bg-[#2b1c22] text-[#ff8a94] font-mono-num text-[11px] uppercase border border-[#a83240]/50 cursor-pointer"
-            >
-              CH.4: DUNDUBHI
-            </button>
-            <button
-              type="button"
-              onClick={() => onStartAct1Run(7)}
-              className="px-3 py-1.5 bg-[#1f1612] hover:bg-[#30211a] text-[#ffba78] font-mono-num text-[11px] uppercase border border-[#b86b28]/50 cursor-pointer"
-            >
-              CH.8: VRIKODARA
-            </button>
+            {isDebugMode && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onStartAct1Run(3)}
+                  className="px-3 py-1.5 bg-[#1b1316] hover:bg-[#2b1c22] text-[#ff8a94] font-mono-num text-[11px] uppercase border border-[#a83240]/50 cursor-pointer"
+                >
+                  CH.4: DUNDUBHI
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStartAct1Run(7)}
+                  className="px-3 py-1.5 bg-[#1f1612] hover:bg-[#30211a] text-[#ffba78] font-mono-num text-[11px] uppercase border border-[#b86b28]/50 cursor-pointer"
+                >
+                  CH.8: VRIKODARA
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={() => onStartAct1Run(0)}
@@ -873,6 +889,11 @@ export function NarrativeOverlay({
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
             <div className="md:col-span-5 relative border border-[#f5b952]/60 bg-[#08060a] overflow-hidden">
+              <img
+                src={GAME_ASSETS.scrolls.scroll2ChildAndMani}
+                alt="Savitri's Lantern on the River Bank"
+                className="w-full h-56 object-cover contrast-115"
+              />
               <video
                 autoPlay
                 loop
@@ -880,7 +901,7 @@ export function NarrativeOverlay({
                 playsInline
                 poster={GAME_ASSETS.scrolls.scroll2ChildAndMani}
                 src={GAME_ASSETS.arenaVideos.ashHubRiver}
-                className="w-full h-56 object-cover contrast-115"
+                className="absolute inset-0 w-full h-full object-cover contrast-115"
               />
               <div
                 className="absolute inset-0 pointer-events-none"
@@ -954,6 +975,11 @@ export function NarrativeOverlay({
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
             <div className="md:col-span-5 relative border border-[#5ce6ff]/60 bg-[#07080d] overflow-hidden">
+              <img
+                src={GAME_ASSETS.scrolls.scroll5FallOfFather}
+                alt="The Eighteenth Night"
+                className="w-full h-56 object-cover"
+              />
               <video
                 autoPlay
                 loop
@@ -961,7 +987,7 @@ export function NarrativeOverlay({
                 playsInline
                 poster={GAME_ASSETS.scrolls.scroll5FallOfFather}
                 src={GAME_ASSETS.cutsceneVideos.cosmicManifest}
-                className="w-full h-56 object-cover"
+                className="absolute inset-0 w-full h-full object-cover"
               />
               <div
                 className="absolute inset-0 pointer-events-none"
@@ -1025,11 +1051,13 @@ export function NarrativeOverlay({
       <div className="fixed inset-0 z-50 bg-black/88 flex items-center justify-center p-6">
         <div className="max-w-2xl w-full bg-[#0e0b0f] border-2 border-[#d4a548] p-7 space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.96)]">
           <div className="flex items-center gap-4 border-b border-[#c89d46]/30 pb-4">
-            <img
-              src={GAME_ASSETS.portraits.dundubhi}
-              alt="Dundubhi the Bronze War-Drum"
-              className="w-20 h-20 object-cover border-2 border-[#d4a548] shrink-0"
-            />
+            <div className="w-20 h-20 overflow-hidden border-2 border-[#d4a548] shrink-0">
+              <img
+                src={GAME_ASSETS.portraits.dundubhi}
+                alt="Dundubhi the Bronze War-Drum"
+                className="w-full h-full object-cover object-top scale-[1.14] origin-top-left"
+              />
+            </div>
             <div>
               <div className="text-xs font-mono-num tracking-[0.25em] text-[#ff8a94] uppercase">
                 ACT I MINI-BOSS · MANDAPA OF THE WAR-DRUM
@@ -1156,11 +1184,13 @@ export function NarrativeOverlay({
       <div className="fixed inset-0 z-50 bg-black/88 flex items-center justify-center p-6">
         <div className="max-w-2xl w-full bg-[#0e0b0f] border-2 border-[#ff7b54] p-7 space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.96)]">
           <div className="flex items-center gap-4 border-b border-[#c89d46]/30 pb-4">
-            <img
-              src={GAME_ASSETS.portraits.vrikodara}
-              alt="Vrikodara the Blood-Brother"
-              className="w-20 h-20 object-cover border-2 border-[#ff7b54] shrink-0"
-            />
+            <div className="w-20 h-20 overflow-hidden border-2 border-[#ff7b54] shrink-0">
+              <img
+                src={GAME_ASSETS.portraits.vrikodara}
+                alt="Vrikodara the Blood-Brother"
+                className="w-full h-full object-cover object-top scale-[1.14] origin-top-left"
+              />
+            </div>
             <div>
               <div className="text-xs font-mono-num tracking-[0.25em] text-[#ff7b54] uppercase">
                 ACT I WARDEN · SHARD #1 OF THE BLEEDING CROWN
@@ -1193,15 +1223,17 @@ export function NarrativeOverlay({
                 key={i}
                 className="p-3.5 bg-[#161218] border-l-2 border-[#ff7b54] text-sm text-[#f2e6d0] flex items-center gap-3"
               >
-                <img
-                  src={
-                    line.speaker.includes('RUDRA')
-                      ? GAME_ASSETS.portraits.rudra
-                      : GAME_ASSETS.portraits.vrikodara
-                  }
-                  alt={line.speaker}
-                  className="w-11 h-11 object-cover border border-[#ff7b54]/60 shrink-0"
-                />
+                <div className="w-11 h-11 overflow-hidden border border-[#ff7b54]/60 shrink-0">
+                  <img
+                    src={
+                      line.speaker.includes('RUDRA')
+                        ? GAME_ASSETS.portraits.rudra
+                        : GAME_ASSETS.portraits.vrikodara
+                    }
+                    alt={line.speaker}
+                    className="w-full h-full object-cover object-top scale-[1.14] origin-top-left"
+                  />
+                </div>
                 <div>
                   <strong className="text-[#ffba78] font-mono-num uppercase mr-2">
                     {line.speaker}:
@@ -1231,14 +1263,14 @@ export function NarrativeOverlay({
   if (stage === 'shard1_memory') {
     const corr = SANJAYA_CORRECTIONS[0];
     return (
-      <div className="fixed inset-0 z-50 bg-[#050407]/96 flex items-center justify-center p-6 overflow-y-auto">
-        <div className="max-w-3xl w-full bg-[#0e0b10] border-2 border-[#f5c451] p-8 space-y-5 shadow-[0_24px_90px_rgba(0,0,0,0.98)]">
-          <div className="flex items-center justify-between border-b border-[#c89d46]/30 pb-3">
+      <div className="fixed inset-0 z-50 bg-[#050407]/96 flex items-center justify-center p-3 md:p-5 overflow-hidden">
+        <div className="max-w-5xl w-full bg-[#0e0b10] border-2 border-[#f5c451] p-5 md:p-6 space-y-3.5 shadow-[0_24px_90px_rgba(0,0,0,0.98)]">
+          <div className="flex items-center justify-between border-b border-[#c89d46]/30 pb-2.5">
             <div>
-              <div className="text-xs font-mono-num tracking-[0.26em] text-[#ff7b54] uppercase">
+              <div className="text-[11px] font-mono-num tracking-[0.26em] text-[#ff7b54] uppercase">
                 {SHARD_1_MEMORY_SCRIPT.subtitle}
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-[#fff6e8] mt-1">
+              <h2 className="font-display text-xl md:text-2xl font-bold text-[#fff6e8] mt-0.5">
                 {SHARD_1_MEMORY_SCRIPT.title}
               </h2>
             </div>
@@ -1247,112 +1279,112 @@ export function NarrativeOverlay({
             </span>
           </div>
 
-          <div className="p-4 bg-[#151118] border border-[#c89d46]/30 text-sm text-[#e0d4c0] leading-relaxed italic flex items-center gap-3.5">
-            <img
-              src={GAME_ASSETS.portraits.vrikodara}
-              alt="Vrikodara"
-              className="w-14 h-14 object-cover border border-[#ff7b54]/70 shrink-0 not-italic"
-            />
-            <div>
-              <strong className="text-[#ffba78] not-italic">VRIKODARA’S LAST WORDS:</strong>{' '}
-              {VRIKODARA_DIALOGUE.deathQuote}
-            </div>
-          </div>
-
-          {/* Shard #1 Cutscene Video / Painting: Healer's Tent & Burning Pyre */}
-          <div className="relative border border-[#c89d46]/50 bg-[#09070b] overflow-hidden">
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              poster={SHARD_1_MEMORY_SCRIPT.artAssetUrl}
-              src={GAME_ASSETS.cutsceneVideos.rudraAmidstFire}
-              className="w-full h-56 md:h-64 object-cover"
-            />
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(8,6,10,0.15) 0%, rgba(8,6,10,0.88) 100%)',
-              }}
-            />
-            <p className="relative p-4 text-xs md:text-sm text-[#f2e6d0] leading-relaxed">
-              {SHARD_1_MEMORY_SCRIPT.visualDescription}
-            </p>
-          </div>
-
-          <div className="space-y-2.5">
-            {SHARD_1_MEMORY_SCRIPT.exchanges.map((ex, i) => (
-              <div
-                key={i}
-                className="p-3.5 bg-[#120e14] border-l-2 border-[#d4a548] text-sm text-[#fff6e8] flex items-center gap-3"
-              >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Left: Immediate Crisp Memory Painting (zero MP4 buffering blank delay) */}
+            <div className="lg:col-span-5 flex flex-col justify-between border border-[#c89d46]/50 bg-[#09070b] overflow-hidden">
+              <div className="relative flex-1 min-h-[210px]">
                 <img
-                  src={
-                    ex.speaker.includes('SAVITRI')
-                      ? GAME_ASSETS.portraits.savitri
-                      : GAME_ASSETS.portraits.rudra
-                  }
-                  alt={ex.speaker}
-                  className="w-10 h-10 object-cover border border-[#d4a548]/60 shrink-0"
+                  src={SHARD_1_MEMORY_SCRIPT.artAssetUrl}
+                  alt={SHARD_1_MEMORY_SCRIPT.title}
+                  className="w-full h-full object-cover object-center"
                 />
-                <div>
-                  <strong className="text-[#f5c451] font-mono-num mr-2">{ex.speaker}:</strong>
-                  {ex.text}
-                </div>
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(8,6,10,0.08) 0%, rgba(8,6,10,0.82) 100%)',
+                  }}
+                />
               </div>
-            ))}
-          </div>
-
-          {/* Live Sanjaya Strikethrough Correction #1 */}
-          <div className="p-5 bg-[#1a1215] border-2 border-[#ff5e6c]/60 flex items-start gap-3.5">
-            <img
-              src={GAME_ASSETS.portraits.sanjaya}
-              alt="Sanjaya"
-              className="w-12 h-12 object-cover border border-[#ff5e6c]/60 shrink-0"
-            />
-            <div className="space-y-1">
-              <div className="text-[10px] font-mono-num tracking-[0.24em] text-[#ff8a94] uppercase">
-                {corr.actLabel} · SANJAYA’S CHRONICLE REWRITTEN
-              </div>
-              <p className="text-sm md:text-base text-[#e5dac5]">
-                {corr.sanjayaContext}{' '}
-                <span className="line-through text-[#ff5e6c] font-bold mx-1.5">{corr.lieText}</span>{' '}
-                <strong className="text-[#f5c451] font-bold text-lg underline decoration-[#f5c451]">
-                  {corr.truthText}
-                </strong>
-                .
+              <p className="p-3 text-xs text-[#f2e6d0] leading-snug border-t border-[#c89d46]/25">
+                {SHARD_1_MEMORY_SCRIPT.visualDescription}
               </p>
             </div>
-          </div>
 
-          {/* Power Unlocked: Rakshasa Crushing Stance */}
-          <div className="p-4 bg-[#1c160e] border border-[#f5c451]/60 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-xs font-mono-num text-[#f5c451] uppercase tracking-wider font-bold">
-                ★ {SHARD_1_MEMORY_SCRIPT.unlockedPowerTitle}
+            {/* Right: Dialogue, Last Words & Sanjaya Palimpsest Correction */}
+            <div className="lg:col-span-7 flex flex-col justify-between space-y-2.5">
+              <div className="p-3 bg-[#151118] border border-[#c89d46]/30 text-xs md:text-sm text-[#e0d4c0] leading-snug italic flex items-center gap-3">
+                <img
+                  src={GAME_ASSETS.portraits.vrikodara}
+                  alt="Vrikodara"
+                  className="w-12 h-12 object-cover object-top border border-[#ff7b54]/70 shrink-0 not-italic"
+                />
+                <div>
+                  <strong className="text-[#ffba78] not-italic">VRIKODARA’S LAST WORDS:</strong>{' '}
+                  {VRIKODARA_DIALOGUE.deathQuote}
+                </div>
               </div>
-              <div className="text-xs text-[#d8ccb8] mt-1">
-                {SHARD_1_MEMORY_SCRIPT.unlockedPowerDesc}
+
+              <div className="space-y-2">
+                {SHARD_1_MEMORY_SCRIPT.exchanges.map((ex, i) => (
+                  <div
+                    key={i}
+                    className="p-2.5 bg-[#120e14] border-l-2 border-[#d4a548] text-xs md:text-sm text-[#fff6e8] flex items-center gap-3"
+                  >
+                    <img
+                      src={
+                        ex.speaker.includes('SAVITRI')
+                          ? GAME_ASSETS.portraits.savitri
+                          : GAME_ASSETS.portraits.rudra
+                      }
+                      alt={ex.speaker}
+                      className="w-9 h-9 object-cover object-top border border-[#d4a548]/60 shrink-0"
+                    />
+                    <div>
+                      <strong className="text-[#f5c451] font-mono-num mr-2">{ex.speaker}:</strong>
+                      {ex.text}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Live Sanjaya Strikethrough Correction #1 */}
+              <div className="p-3.5 bg-[#1a1215] border-2 border-[#ff5e6c]/60 flex items-start gap-3">
+                <img
+                  src={GAME_ASSETS.portraits.sanjaya}
+                  alt="Sanjaya"
+                  className="w-11 h-11 object-cover object-top border border-[#ff5e6c]/60 shrink-0"
+                />
+                <div className="space-y-0.5">
+                  <div className="text-[10px] font-mono-num tracking-[0.22em] text-[#ff8a94] uppercase">
+                    {corr.actLabel} · SANJAYA’S CHRONICLE REWRITTEN
+                  </div>
+                  <p className="text-xs md:text-sm text-[#e5dac5]">
+                    {corr.sanjayaContext}{' '}
+                    <span className="line-through text-[#ff5e6c] font-bold mx-1">{corr.lieText}</span>{' '}
+                    <strong className="text-[#f5c451] font-bold underline decoration-[#f5c451]">
+                      {corr.truthText}
+                    </strong>
+                    .
+                  </p>
+                </div>
+              </div>
+
+              {/* Power Unlocked + CTA */}
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#1c160e] border border-[#f5c451]/60">
+                <div>
+                  <div className="text-xs font-mono-num text-[#f5c451] uppercase tracking-wider font-bold">
+                    ★ {SHARD_1_MEMORY_SCRIPT.unlockedPowerTitle}
+                  </div>
+                  <div className="text-[11px] text-[#d8ccb8]">
+                    {SHARD_1_MEMORY_SCRIPT.unlockedPowerDesc}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAdvanceStage('ferry_1', {
+                      shardsCollected: Math.max(1, storyFlags.shardsCollected),
+                      shardsRecovered: Math.max(1, storyFlags.shardsRecovered || 0),
+                      rakshasaStanceUnlocked: true,
+                    })
+                  }
+                  className="px-5 py-2.5 bg-[#d4a548] hover:bg-[#e5b95c] text-[#090807] font-bold text-xs tracking-[0.14em] uppercase cursor-pointer whitespace-nowrap"
+                >
+                  STEP INTO SAVITRI’S BOAT →
+                </button>
               </div>
             </div>
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="button"
-              onClick={() =>
-                onAdvanceStage('ferry_1', {
-                  shardsCollected: Math.max(1, storyFlags.shardsCollected),
-                  shardsRecovered: Math.max(1, storyFlags.shardsRecovered || 0),
-                  rakshasaStanceUnlocked: true,
-                })
-              }
-              className="px-7 py-3 bg-[#d4a548] hover:bg-[#e5b95c] text-[#090807] font-bold text-xs tracking-[0.18em] uppercase cursor-pointer"
-            >
-              STEP INTO SAVITRI’S BOAT (FERRY I) →
-            </button>
           </div>
         </div>
       </div>
@@ -1365,17 +1397,23 @@ export function NarrativeOverlay({
   if (stage === 'ferry_1' || stage === 'ferry_1_scene') {
     const selectedChoiceObj = FERRY_1_SCRIPT.choices.find((c) => c.id === ferryChoiceId);
     return (
-      <div className="fixed inset-0 z-50 bg-[#050508] flex flex-col justify-between p-6 md:p-12 overflow-y-auto">
+      <div className="fixed inset-0 z-50 bg-[#050508] flex flex-col justify-between p-4 md:p-7 overflow-hidden">
+        <img
+          src={GAME_ASSETS.chambers.vaitaraniGhat}
+          alt="River Vaitarani"
+          className="fixed inset-0 w-full h-full object-cover opacity-20 pointer-events-none"
+        />
         <video
           autoPlay
           loop
           muted
           playsInline
+          poster={GAME_ASSETS.chambers.vaitaraniGhat}
           src={GAME_ASSETS.arenaVideos.ashHubRiver}
           className="fixed inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
         />
-        <div className="relative z-10 max-w-4xl w-full mx-auto border-b border-[#c89d46]/30 pb-3 flex items-center justify-between">
-          <span className="font-mono-num text-xs tracking-[0.24em] text-[#f5b952] uppercase">
+        <div className="relative z-10 max-w-4xl w-full mx-auto border-b border-[#c89d46]/30 pb-2.5 flex items-center justify-between">
+          <span className="font-mono-num text-xs tracking-[0.22em] text-[#f5b952] uppercase">
             {FERRY_1_SCRIPT.title} · {FERRY_1_SCRIPT.subtitle}
           </span>
           <span className="font-mono-num text-xs text-[#a99e8b]">
@@ -1383,26 +1421,28 @@ export function NarrativeOverlay({
           </span>
         </div>
 
-        <div className="max-w-4xl w-full mx-auto my-auto space-y-6 py-6">
-          <div className="p-6 bg-[#100d12] border border-[#c89d46]/45 flex items-start gap-4 shadow-[0_20px_70px_rgba(0,0,0,0.95)]">
-            <img
-              src={GAME_ASSETS.portraits.savitri}
-              alt="Savitri"
-              className="w-16 h-16 object-cover border border-[#f5b952]/70 shrink-0"
-            />
-            <div className="space-y-2">
-              <div className="text-xs font-mono-num tracking-[0.22em] text-[#f5b952] uppercase">
+        <div className="relative z-10 max-w-4xl w-full mx-auto my-auto space-y-3.5 py-2">
+          <div className="p-4 bg-[#100d12] border border-[#c89d46]/45 flex items-start gap-4 shadow-[0_20px_70px_rgba(0,0,0,0.95)]">
+            <div className="w-14 h-14 overflow-hidden border border-[#f5b952]/70 shrink-0">
+              <img
+                src={GAME_ASSETS.portraits.savitri}
+                alt="Savitri"
+                className="w-full h-full object-cover object-top scale-[1.14] origin-top-left"
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="text-[11px] font-mono-num tracking-[0.22em] text-[#f5b952] uppercase">
                 SAVITRI (ROWING IN THE LANTERN LIGHT)
               </div>
-              <p className="text-base md:text-lg text-[#fff6e8] leading-relaxed">
+              <p className="text-sm md:text-base text-[#fff6e8] leading-snug">
                 {FERRY_1_SCRIPT.savitriOpening}
               </p>
             </div>
           </div>
 
           {/* Three Dialogue Choices (Section 9 & 31: Silence is always an option) */}
-          <div className="space-y-2.5">
-            <div className="text-xs font-mono-num tracking-[0.2em] text-[#d4a548] uppercase">
+          <div className="space-y-2">
+            <div className="text-[11px] font-mono-num tracking-[0.2em] text-[#d4a548] uppercase">
               CHOOSE RUDRA’S RESPONSE:
             </div>
             {FERRY_1_SCRIPT.choices.map((ch) => {
@@ -1412,7 +1452,7 @@ export function NarrativeOverlay({
                   key={ch.id}
                   type="button"
                   onClick={() => setFerryChoiceId(ch.id)}
-                  className={`w-full p-4 text-left border transition-all cursor-pointer ${
+                  className={`w-full px-4 py-2.5 text-left border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#241b12] border-[#f5c451] text-[#fff8eb]'
                       : 'bg-[#0e0c10] border-[#c89d46]/30 text-[#cfc2ae] hover:border-[#c89d46]/70'
@@ -1425,12 +1465,12 @@ export function NarrativeOverlay({
           </div>
 
           {selectedChoiceObj && (
-            <div className="p-5 bg-[#141016] border-l-2 border-[#f5c451] space-y-3">
+            <div className="p-3.5 bg-[#141016] border-l-2 border-[#f5c451] space-y-1.5">
               <div className="text-xs md:text-sm text-[#d8ccb8] italic">
                 <strong className="text-[#f5c451] not-italic mr-2">RUDRA:</strong>
                 {selectedChoiceObj.rudraLine}
               </div>
-              <div className="text-sm md:text-base text-[#fff6e8]">
+              <div className="text-xs md:text-sm text-[#fff6e8]">
                 <strong className="text-[#f5b952] mr-2">SAVITRI:</strong>
                 {selectedChoiceObj.savitriReply}
               </div>
@@ -1438,20 +1478,7 @@ export function NarrativeOverlay({
           )}
 
           {selectedChoiceObj && (
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
-              <button
-                type="button"
-                onClick={() =>
-                  onAdvanceStage('act6_choice', {
-                    ferry_listened: true,
-                    ferry1Choice: selectedChoiceObj.id,
-                  })
-                }
-                className="px-5 py-3 bg-[#1b151e] hover:bg-[#2a202e] border border-[#c89d46]/50 text-xs font-mono-num text-[#f5c451] uppercase tracking-wider cursor-pointer"
-              >
-                [PREVIEW THE FINAL CHOICE: THE VOW vs. THE SOVEREIGN →]
-              </button>
-
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -1463,9 +1490,9 @@ export function NarrativeOverlay({
                     onCompleteSlice();
                   }
                 }}
-                className="px-7 py-3 bg-[#d4a548] hover:bg-[#e5b95c] text-[#090807] font-bold text-xs tracking-[0.18em] uppercase cursor-pointer"
+                className="px-6 py-2.5 bg-[#d4a548] hover:bg-[#e5b95c] text-[#090807] font-bold text-xs tracking-[0.16em] uppercase cursor-pointer"
               >
-                COMPLETE ACT I VERTICAL SLICE (TO BE CONTINUED) →
+                ENTER ACT I FINALE CHRONICLE →
               </button>
             </div>
           )}

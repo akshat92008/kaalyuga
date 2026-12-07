@@ -78,10 +78,10 @@ export function stepCombatHitReaction(
   reaction.age += Math.max(0, Math.min(dt, 0.05));
   if (reaction.age >= reaction.duration) target.hitReaction = undefined;
   return {
-    offsetX: direction * recoil * 10,
-    offsetY: (Math.sin(reaction.angle) * 5 - 2) * recoil,
-    lean: direction * recoil * 0.21,
-    squash: recoil * 0.08,
+    offsetX: direction * recoil * 13.5,
+    offsetY: (Math.sin(reaction.angle) * 6.5 - 2.5) * recoil,
+    lean: direction * recoil * 0.27,
+    squash: recoil * 0.11,
   };
 }
 

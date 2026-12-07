@@ -365,12 +365,13 @@ export function stepSakugaDirector(
   opts?: { isBossChamber?: boolean; isHubMode?: boolean; hasActiveElementalVfx?: boolean }
 ): void {
   const safeDt = Math.max(0, Math.min(0.05, dt));
+  // Preserve natural warm/cool prototype lighting in normal movement; only deepen contrast during boss storms & active strikes!
   const baselineDarkness = opts?.isHubMode
-    ? 0.24
+    ? 0.08
     : opts?.isBossChamber
-      ? 0.44
-      : 0.36;
-  const vfxDarknessBoost = opts?.hasActiveElementalVfx ? 0.07 : 0;
+      ? 0.19
+      : 0.14;
+  const vfxDarknessBoost = opts?.hasActiveElementalVfx ? 0.12 : 0;
   if (state.focus) {
     state.focus.age += safeDt;
     if (state.focus.age >= state.focus.duration) state.focus = null;
@@ -466,47 +467,34 @@ export function renderChiaroscuroAndFloorBlowouts(
 ): void {
   const { camX, camY, cw, ch, playerX, playerY, stanceElement } = opts;
 
-  // 1. Deep Ufotable Chiaroscuro Shadow Grade over the MP4 Arena
-  // Preserves stone relief detail via multiply + cool midnight indigo shadow veil
-  const darkAlpha = Math.max(0.18, Math.min(0.76, state.chiaroscuroCurrent));
+  // 1. Subtle Ufotable Chiaroscuro Shadow Grade over Arena (protects environmental stone detail in normal play,
+  //    then deepens cleanly around the edges during heavy clashes & Ultimates!)
+  const darkAlpha = Math.max(0.06, Math.min(0.64, state.chiaroscuroCurrent));
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   const gradeGrad = ctx.createRadialGradient(
     playerX,
     playerY - 12,
-    90,
+    140,
     playerX,
     playerY - 12,
-    Math.max(cw, ch) * 0.78
+    Math.max(cw, ch) * 0.85
   );
-  // Keep a slightly warmer readable stage center around Rudra while edges plunge deep!
-  gradeGrad.addColorStop(0, `rgba(118, 122, 148, ${(darkAlpha * 0.85).toFixed(3)})`);
-  gradeGrad.addColorStop(0.45, `rgba(48, 52, 78, ${darkAlpha.toFixed(3)})`);
-  gradeGrad.addColorStop(1, `rgba(12, 14, 28, ${Math.min(0.92, darkAlpha + 0.24).toFixed(3)})`);
+  // Keep arena center naturally illuminated by warm prototype firelight; cool indigo depth gathers smoothly at the perimeter
+  gradeGrad.addColorStop(0, `rgba(210, 202, 198, ${(darkAlpha * 0.45).toFixed(3)})`);
+  gradeGrad.addColorStop(0.55, `rgba(92, 88, 114, ${(darkAlpha * 0.72).toFixed(3)})`);
+  gradeGrad.addColorStop(1, `rgba(24, 22, 38, ${Math.min(0.76, darkAlpha + 0.16).toFixed(3)})`);
   ctx.fillStyle = gradeGrad;
   ctx.fillRect(camX - 180, camY - 180, cw + 360, ch + 360);
 
-  // Additional subtle deep charcoal contrast floor veil so light pools read like molten HDR
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = `rgba(6, 8, 18, ${(darkAlpha * 0.42).toFixed(3)})`;
-  ctx.fillRect(camX - 180, camY - 180, cw + 360, ch + 360);
+  // Momentary deep chiaroscuro punch ONLY when an active clash/strike drives chiaroscuro above 0.28
+  if (darkAlpha > 0.28) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(6, 7, 15, ${((darkAlpha - 0.28) * 0.48).toFixed(3)})`;
+    ctx.fillRect(camX - 180, camY - 180, cw + 360, ch + 360);
+  }
   ctx.restore();
-
-  // 2. Subtle warm hero sanctuary footlight so Rudra's stance always reads cleanly on dark stone
-  const heroSpec = SAKUGA_ELEMENT_COLORS[stanceElement];
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.translate(playerX, playerY + 4);
-  ctx.scale(1, 0.56);
-  const footGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, 145);
-  footGrad.addColorStop(0, `rgba(${heroSpec.rgb[0]}, ${heroSpec.rgb[1]}, ${heroSpec.rgb[2]}, 0.16)`);
-  footGrad.addColorStop(0.55, `rgba(${heroSpec.rgb[0]}, ${heroSpec.rgb[1]}, ${heroSpec.rgb[2]}, 0.05)`);
-  footGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = footGrad;
-  ctx.beginPath();
-  ctx.arc(0, 0, 145, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  void stanceElement;
 
   // 3. Blazing HDR Floor Light Blowout Pools (Hinokami Kagura forest floor / Tengen dual-color bounce!)
   for (let i = 0; i < state.floorBlowouts.length; i++) {

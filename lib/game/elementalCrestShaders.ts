@@ -63,7 +63,7 @@ export const ELEMENTAL_CREST_GLSL = /* glsl */ `
     float tail = smoothstep(0.0, 0.13, u);
     float cuts = smoothstep(-0.10, 0.16, u + 0.28 * grain - 1.14 * uLife + 0.42);
 
-    float outer = 0.83 + 0.09 * curl + (grain - 0.5) * 0.09;
+    float outer = 0.83 + 0.08 * curl + (grain - 0.5) * 0.032;
     float inner = 0.12 + 0.09 * broad;
     vec3 col = uDeepColor;
     if (uCrestStyle < 1.5) {
@@ -75,34 +75,34 @@ export const ELEMENTAL_CREST_GLSL = /* glsl */ `
       float foamClaws = smoothstep(0.28, 0.76, grain * 0.62 + curl * 0.27 + 0.22);
       float foam = brushBand(v, outer - 0.065, 0.060 + 0.075 * foamClaws) * (0.30 + foamClaws * 0.70);
       float fold = brushBand(v, 0.40 + 0.16 * curl, 0.032 + 0.048 * broad);
-      float facet = smoothstep(0.20, 0.74, v + (broad - 0.5) * 0.24);
-      float celBand1 = step(0.32, facet);
-      float celBand2 = step(0.68, facet);
+      float facet = smoothstep(0.18, 0.78, v + (broad - 0.5) * 0.24);
+      float celBand1 = smoothstep(0.28, 0.36, facet);
+      float celBand2 = smoothstep(0.64, 0.72, facet);
       col = mix(uDeepColor, uEdgeColor * 1.08, celBand1);
       col = mix(col, uMidColor * 1.02, clamp(celBand2 * 0.65 + fold * 0.62, 0.0, 1.0));
-      col = mix(col, uInkColor, brushBand(v, outer - 0.17, 0.032) * 0.88);
-      float innerFoam = brushBand(v, outer - 0.18 - 0.08 * sin(rollPhase), 0.042 + 0.038 * broad);
+      col = mix(col, uInkColor, brushBand(v, outer - 0.17, 0.044) * 0.86);
+      float innerFoam = brushBand(v, outer - 0.18 - 0.08 * sin(rollPhase), 0.048 + 0.042 * broad);
       col = mix(col, uCoreColor * 1.12, max(foam * (0.45 + spindrift * 0.55), innerFoam * spindrift * 0.82));
-      float outerInk = brushBand(v, outer + 0.015, 0.055);
-      float innerInk = brushBand(v, inner, 0.045);
-      col = mix(col, uInkColor, clamp(outerInk + innerInk * 0.72, 0.0, 1.0) * 0.95);
+      float outerInk = brushBand(v, outer + 0.015, 0.068);
+      float innerInk = brushBand(v, inner, 0.056);
+      col = mix(col, uInkColor, clamp(outerInk + innerInk * 0.72, 0.0, 1.0) * 0.94);
     } else if (uCrestStyle < 2.5) {
-      // Vayu: Sanemi triple-layered jade & silver wind-shear with sharp Sumi-e black tear-streaks
+      // Vayu: Sanemi triple-layered jade & silver wind-shear with anti-aliased Sumi-e streaks
       outer = 0.89 + (broad - 0.5) * 0.07;
       inner = 0.16 + 0.09 * curl + 0.14 * broad + 0.11 * uLife;
-      float razorEdge = brushBand(v, outer - 0.06, 0.10);
+      float razorEdge = brushBand(v, outer - 0.06, 0.11);
       float windBand = smoothstep(inner, outer, v);
-      float celTier1 = step(0.34, windBand + (grain - 0.5) * 0.14);
-      float celTier2 = step(0.68, windBand + (broad - 0.5) * 0.12);
+      float celTier1 = smoothstep(0.29, 0.39, windBand + (grain - 0.5) * 0.14);
+      float celTier2 = smoothstep(0.63, 0.73, windBand + (broad - 0.5) * 0.12);
       col = mix(uDeepColor, uEdgeColor * 1.15, celTier1);
       col = mix(col, uMidColor * 1.14, clamp(celTier2 * 0.72 + razorEdge * 0.45, 0.0, 1.0));
       float pressure = exp(-abs(u - head + 0.14) * 7.5);
       col = mix(col, uCoreColor * 1.18, razorEdge * (0.36 + 0.44 * pressure));
-      // Sharp black Sumi-e ink tear-streaks slicing through the wind crescent
-      float inkTear = step(0.64, grain * 0.65 + (1.0 - windBand) * 0.45) * brushBand(v, 0.46 + 0.14 * curl, 0.085);
-      float outerInk = brushBand(v, outer + 0.015, 0.052);
-      float innerInk = brushBand(v, inner, 0.045);
-      col = mix(col, uInkColor, clamp(inkTear * 0.92 + outerInk * 0.94 + innerInk * 0.82, 0.0, 1.0));
+      // Feathered black Sumi-e ink tear-streaks slicing through the wind crescent
+      float inkTear = smoothstep(0.56, 0.72, grain * 0.65 + (1.0 - windBand) * 0.45) * brushBand(v, 0.46 + 0.14 * curl, 0.092);
+      float outerInk = brushBand(v, outer + 0.015, 0.064);
+      float innerInk = brushBand(v, inner, 0.056);
+      col = mix(col, uInkColor, clamp(inkTear * 0.90 + outerInk * 0.92 + innerInk * 0.80, 0.0, 1.0));
       float sheet = smoothstep(inner - 0.02, inner + 0.12, v) * (1.0 - smoothstep(outer, outer + 0.065, v));
       float breath = 1.0 - smoothstep(0.36, 0.96, uLife);
       float alpha = max(sheet, outerInk * 0.85) * reveal * tail * breath * uOpacity;
@@ -117,8 +117,8 @@ export const ELEMENTAL_CREST_GLSL = /* glsl */ `
       col = mix(col, uMidColor, veins);
       col = mix(col, uCoreColor, spine);
     }
-    float coverage = smoothstep(inner - 0.07, inner + 0.07, v)
-      * (1.0 - smoothstep(outer, outer + 0.055, v));
+    float coverage = smoothstep(inner - 0.08, inner + 0.08, v)
+      * (1.0 - smoothstep(outer - 0.01, outer + 0.085, v));
     float alpha = coverage * reveal * tail * cuts * wear * uOpacity;
     return vec4(col * alpha, alpha);
   }

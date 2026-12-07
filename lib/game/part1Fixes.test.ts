@@ -157,7 +157,7 @@ test('Agni [Q] / Heavy blast deals high solar damage, burn DoT, and hitstop', ()
 });
 
 test('Dynamic arena camera widens smoothly during boss fights and heroic sizes stay proportional', () => {
-  let zoom = 0.94;
+  let zoom = 1.20;
   for (let i = 0; i < 60; i++) {
     zoom = computeDynamicArenaCameraZoom({
       isHub: false,
@@ -168,8 +168,8 @@ test('Dynamic arena camera widens smoothly during boss fights and heroic sizes s
       dt: 0.05,
     });
   }
-  assert.ok(zoom <= 0.95 && zoom >= 0.93, `Expected boss zoom ~0.94, got ${zoom}`);
-  assert.ok(HEROIC_DRAW_SIZES.rudra < 150, 'Rudra should no longer feel oversized');
+  assert.ok(zoom <= 1.05 && zoom >= 0.96, `Expected boss duel zoom ~1.00, got ${zoom}`);
+  assert.ok(HEROIC_DRAW_SIZES.rudra >= 164 && HEROIC_DRAW_SIZES.rudra <= 190, 'Rudra should fill heroic combat framing cleanly');
   assert.ok(HEROIC_DRAW_SIZES.dundubhi >= HEROIC_DRAW_SIZES.rudra * 1.9);
 });
 

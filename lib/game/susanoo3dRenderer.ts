@@ -75,15 +75,15 @@ const SUSANOO_SKINNED_VERTEX_SHADER = /* glsl */ `
     #include <begin_vertex>
     #include <skinning_vertex>
 
-    // Subtle rising spectral chakra flame breathing along skinned normals
-    float breath = sin(uTime * 5.0 + transformed.y * 0.04) * 0.004;
-    transformed += normalize(objectNormal + vec3(0.0001)) * breath;
-
     vec4 worldPosition = modelMatrix * vec4(transformed, 1.0);
+    // Subtle rising spectral chakra flame breathing in world space (immune to Blender cm/m rig scale)
+    vec3 worldNorm = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz + vec3(0.0001));
+    float breath = sin(uTime * 5.0 + worldPosition.y * 4.0) * 0.008;
+    worldPosition.xyz += worldNorm * breath;
     vWorldPos = worldPosition.xyz;
     vec4 mvPosition = viewMatrix * worldPosition;
     vViewPos = -mvPosition.xyz;
-    vNormalView = normalize(normalMatrix * objectNormal);
+    vNormalView = normalize(normalMatrix * objectNormal + vec3(0.0, 0.0, 0.0001));
 
     vec4 clipPos = projectionMatrix * mvPosition;
     vNdcPos = clipPos.xy / max(clipPos.w, 0.0001);
@@ -124,40 +124,40 @@ const SUSANOO_FRAGMENT_SHADER = /* glsl */ `
 
   float fbm(vec2 p) {
     float v = 0.0;
-    float a = 0.52;
-    for (int i = 0; i < 4; i++) {
+    float a = 0.56;
+    for (int i = 0; i < 2; i++) {
       v += a * noise(p);
-      p *= 2.04;
-      a *= 0.5;
+      p *= 2.08;
+      a *= 0.44;
     }
     return v;
   }
 
   void main() {
-    // Soft radial edge fade in NDC space guarantees Susanoo NEVER clips into a hard square box!
-    float edgeDist = max(abs(vNdcPos.x), abs(vNdcPos.y));
-    float radialFade = 1.0 - smoothstep(0.76, 0.96, edgeDist);
+    // Soft circular edge fade in NDC space guarantees Susanoo NEVER clips into a hard square box!
+    float edgeDist = length(vNdcPos * vec2(1.0, 0.92));
+    float radialFade = 1.0 - smoothstep(0.68, 0.94, edgeDist);
     if (radialFade <= 0.01) {
       discard;
     }
 
-    vec3 N = normalize(vNormalView);
-    vec3 V = normalize(vViewPos);
-    float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
+    vec3 N = normalize(vNormalView + vec3(0.0, 0.0, 0.0001));
+    vec3 V = normalize(vViewPos + vec3(0.0, 0.0, 0.0001));
+    float ndotv = clamp(abs(dot(N, V)), 0.0, 0.999);
 
     // Naruto Storm / Shinobi Striker razor-sharp Fresnel silhouette + carved inner anatomy
-    float fresnel = pow(1.0 - ndotv, 2.25);
-    float razorRim = smoothstep(0.48, 0.88, 1.0 - ndotv);
-    float darkCoreLine = smoothstep(0.82, 0.96, 1.0 - ndotv);
+    float fresnel = pow(max(0.001, 1.0 - ndotv), 2.15);
+    float razorRim = smoothstep(0.42, 0.86, 1.0 - ndotv);
+    float darkCoreLine = smoothstep(0.80, 0.96, 1.0 - ndotv);
 
     // Rising spectral chakra flame ripples flowing upward over sculpted horns & shoulder armor
     vec2 flameUv = vec2(vWorldPos.x * 2.4 + vWorldPos.z * 1.5, vWorldPos.y * 2.5 - uTime * 2.9);
     float flame = fbm(flameUv);
-    float ribLines = pow(0.5 + 0.5 * sin(vWorldPos.y * 16.0 - uTime * 3.6 + flame * 2.6), 3.0);
+    float ribLines = pow(max(0.001, 0.5 + 0.5 * sin(vWorldPos.y * 16.0 - uTime * 3.6 + flame * 2.6)), 3.0);
 
     // Clean half-body waist-down ethereal flame dissolve
     float flameEdge = uWaistMinY + (uWaistMaxY - uWaistMinY) * (0.30 + flame * 0.70);
-    float waistMask = smoothstep(flameEdge - 0.14, flameEdge + 0.32, vWorldPos.y);
+    float waistMask = smoothstep(flameEdge - 0.16, flameEdge + 0.34, vWorldPos.y);
     if (waistMask <= 0.02) {
       discard;
     }
@@ -173,11 +173,11 @@ const SUSANOO_FRAGMENT_SHADER = /* glsl */ `
     float dissolveTongue = smoothstep(0.04, 0.40, waistMask) * (1.0 - smoothstep(0.42, 0.85, waistMask));
     energyColor += uRimColor * (dissolveTongue * 0.45 + uAttackFlash * 0.22);
 
-    // Hold the upper-body silhouette while the lower body dissolves around Rudra.
-    float upperBody = smoothstep(0.48, 0.98, waistMask);
-    float armorOpacity = 0.20 + upperBody * 0.31 + fresnel * 0.55 + ribLines * 0.09;
+    // Render Susanoo as an enveloping chakra armor mantle centered directly around Rudra (never a separate ghost behind him)
+    float upperBody = smoothstep(0.35, 0.92, waistMask);
+    float armorOpacity = 0.28 + upperBody * 0.32 + fresnel * 0.85 + ribLines * 0.16;
     float finalAlpha = uAlpha * waistMask * radialFade * armorOpacity;
-    finalAlpha = clamp(finalAlpha, 0.0, 0.90);
+    finalAlpha = clamp(finalAlpha, 0.0, 0.92);
 
     gl_FragColor = vec4(energyColor, finalAlpha);
   }
@@ -186,11 +186,11 @@ const SUSANOO_FRAGMENT_SHADER = /* glsl */ `
 export const SUSANOO_FBX_URL = '/models_v2/horned_warlord_abyss.fbx';
 
 const SUSANOO_ANIM_URLS = {
-  idle: '/new_3d_assets/Animations/Creature Pack (4)/mutant breathing idle.fbx',
-  roar: '/new_3d_assets/Animations/Creature Pack (4)/mutant roaring.fbx',
-  swing1: '/new_3d_assets/Animations/Pro Melee Axe Pack (5)/standing melee attack downward.fbx',
-  swing2: '/new_3d_assets/Animations/Pro Melee Axe Pack (5)/standing melee attack 360 high.fbx',
-  swing3: '/new_3d_assets/Animations/Pro Melee Axe Pack (5)/standing melee combo attack ver. 1.fbx',
+  idle: '/animations/creature_pack/mutant breathing idle.fbx',
+  roar: '/kaalyuga/anims/bellhorn/roar.fbx',
+  swing1: '/animations/pro_melee_axe/standing melee attack downward.fbx',
+  swing2: '/animations/pro_melee_axe/standing melee attack 360 high.fbx',
+  swing3: '/animations/pro_melee_axe/standing melee combo attack ver. 1.fbx',
 } as const;
 
 type SusanooClipKey = keyof typeof SUSANOO_ANIM_URLS;
@@ -208,7 +208,18 @@ export class Susanoo3DRenderer {
   private camera: THREE.PerspectiveCamera;
   private modelPivot: THREE.Group;
   private meshGroup: THREE.Group | null = null;
-  private chakraMaterial: THREE.ShaderMaterial;
+  private chakraMaterial: THREE.MeshToonMaterial;
+  private chakraUniforms: {
+    uTime: { value: number };
+    uAlpha: { value: number };
+    uWaistMinY: { value: number };
+    uWaistMaxY: { value: number };
+    uAttackFlash: { value: number };
+    uCoreColor: { value: THREE.Color };
+    uMidColor: { value: THREE.Color };
+    uRimColor: { value: THREE.Color };
+    uRibColor: { value: THREE.Color };
+  };
   private haloRing: THREE.Mesh;
 
   private mixer: THREE.AnimationMixer | null = null;
@@ -236,32 +247,85 @@ export class Susanoo3DRenderer {
 
     this.scene = new THREE.Scene();
 
-    // Generous isometric framing so wide horns & sweeping arms NEVER clip the canvas bounds
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
-    this.camera.position.set(0, 2.45, 5.85);
-    this.camera.lookAt(0, 1.48, 0);
+    // Center Susanoo with generous breathing room so crown horns & shoulder flames never touch bounds
+    this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
+    this.camera.position.set(0, 2.35, 6.25);
+    this.camera.lookAt(0, 1.38, 0);
     this.footAnchorRatio = computeCameraFootAnchorRatio(this.camera, 0);
 
     const palette = PALETTE_COLORS.crimson_gold;
-    this.chakraMaterial = new THREE.ShaderMaterial({
-      vertexShader: SUSANOO_SKINNED_VERTEX_SHADER,
-      fragmentShader: SUSANOO_FRAGMENT_SHADER,
+    this.chakraUniforms = {
+      uTime: { value: 0 },
+      uAlpha: { value: 0.92 },
+      uWaistMinY: { value: 0.25 },
+      uWaistMaxY: { value: 0.85 },
+      uAttackFlash: { value: 0.0 },
+      uCoreColor: { value: palette.core.clone() },
+      uMidColor: { value: palette.mid.clone() },
+      uRimColor: { value: palette.rim.clone() },
+      uRibColor: { value: palette.rib.clone() },
+    };
+    this.chakraMaterial = new THREE.MeshToonMaterial({
+      color: palette.mid.clone(),
+      emissive: palette.core.clone(),
+      emissiveIntensity: 0.85,
       transparent: true,
+      opacity: 0.72,
       depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.NormalBlending,
-      uniforms: {
-        uTime: { value: 0 },
-        uAlpha: { value: 0.92 },
-        uWaistMinY: { value: 0.62 },
-        uWaistMaxY: { value: 1.24 },
-        uAttackFlash: { value: 0.0 },
-        uCoreColor: { value: palette.core.clone() },
-        uMidColor: { value: palette.mid.clone() },
-        uRimColor: { value: palette.rim.clone() },
-        uRibColor: { value: palette.rib.clone() },
-      },
+      side: THREE.FrontSide,
     });
+    const cu = this.chakraUniforms;
+    this.chakraMaterial.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, cu);
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           varying vec3 vSusanooWorldPos;
+           varying vec2 vSusanooNdc;`
+        )
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+           vSusanooWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+           vSusanooNdc = gl_Position.xy / max(gl_Position.w, 0.0001);`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           varying vec3 vSusanooWorldPos;
+           varying vec2 vSusanooNdc;
+           uniform float uTime;
+           uniform float uAlpha;
+           uniform float uWaistMinY;
+           uniform float uWaistMaxY;
+           uniform float uAttackFlash;
+           uniform vec3 uCoreColor;
+           uniform vec3 uMidColor;
+           uniform vec3 uRimColor;
+           uniform vec3 uRibColor;`
+        )
+        .replace(
+          '#include <dithering_fragment>',
+          `float edgeDist = length(vSusanooNdc * vec2(1.0, 0.92));
+           float radialFade = 1.0 - smoothstep(0.68, 0.94, edgeDist);
+           vec3 nV = normalize(vNormal + vec3(0.0, 0.0, 0.0001));
+           vec3 vV = normalize(vViewPosition + vec3(0.0, 0.0, 0.0001));
+           float ndv = clamp(abs(dot(nV, vV)), 0.0, 0.999);
+           float fresnel = pow(max(0.001, 1.0 - ndv), 1.9);
+           float ribWave = 0.5 + 0.5 * sin(vSusanooWorldPos.y * 15.0 - uTime * 4.0);
+           float waistMask = smoothstep(uWaistMinY, uWaistMaxY, vSusanooWorldPos.y);
+           vec3 chakraCol = mix(uCoreColor, uMidColor, clamp(0.45 + fresnel * 0.55, 0.0, 1.0));
+           chakraCol = mix(chakraCol, uRibColor, ribWave * 0.35 + uAttackFlash * 0.25);
+           chakraCol = mix(chakraCol, uRimColor, smoothstep(0.35, 0.85, fresnel));
+           float chakraAlpha = uAlpha * radialFade * mix(0.22, 1.0, waistMask) * clamp(0.28 + fresnel * 0.68, 0.0, 0.88);
+           gl_FragColor = vec4(chakraCol, chakraAlpha);`
+        );
+    };
+    const susanooKeyLight = new THREE.DirectionalLight(0xffdca8, 2.2);
+    susanooKeyLight.position.set(2.5, 4.0, 3.5);
+    this.scene.add(susanooKeyLight, new THREE.AmbientLight(0xff6b3d, 1.1));
 
     this.modelPivot = new THREE.Group();
     this.scene.add(this.modelPivot);
@@ -286,8 +350,10 @@ export class Susanoo3DRenderer {
     if (this.isLoading || this.isLoaded || this.loadFailed) return;
     this.isLoading = true;
     try {
-      const fbx = await loadFbxCached(SUSANOO_FBX_URL, false);
-      const clone = fbx.clone(true);
+      const [clone, idleAnimFbx] = await Promise.all([
+        loadFbxCached(SUSANOO_FBX_URL, false),
+        loadFbxCached(SUSANOO_ANIM_URLS.idle, false).catch(() => null),
+      ]);
 
       let foundBones = false;
       clone.traverse((child) => {
@@ -303,38 +369,58 @@ export class Susanoo3DRenderer {
       this.hasSkinnedBones = foundBones;
 
       const standingHipY = foundBones ? extractStandingHipY(clone) : 0;
-      const rawBox = new THREE.Box3().setFromObject(clone);
-      const rawSize = new THREE.Vector3();
-      rawBox.getSize(rawSize);
-
-      // Fit cleanly inside the 5.85-unit camera frustum (~2.45 units tall) with breathing room for horns & swings
-      const targetHeight = 2.45;
-      const scale = targetHeight / Math.max(0.001, rawSize.y);
-      clone.scale.setScalar(scale);
-
-      const scaledBox = new THREE.Box3().setFromObject(clone);
-      const scaledCenter = new THREE.Vector3();
-      scaledBox.getCenter(scaledCenter);
-      // Avoid double-lifting rigged Mixamo skeletons whose hips already anchor at y = 0
-      const baseY = foundBones && Math.abs(standingHipY) > 0.01 ? 0 : -scaledBox.min.y;
-      clone.position.set(-scaledCenter.x, baseY, -scaledCenter.z);
-
-      this.meshGroup = new THREE.Group();
-      this.meshGroup.add(clone);
-      this.modelPivot.add(this.meshGroup);
 
       if (foundBones) {
         this.mixer = new THREE.AnimationMixer(clone);
-        if (clone.animations?.[0]) {
-          const baseClip = buildStabilizedInPlaceClip(clone.animations[0], clone, standingHipY);
+        const idleSrc = idleAnimFbx?.animations?.[0] || clone.animations?.[0];
+        if (idleSrc) {
+          const baseClip = buildStabilizedInPlaceClip(idleSrc, clone, standingHipY);
           if (baseClip.tracks.length > 0) {
             const act = this.mixer.clipAction(baseClip);
             act.setLoop(THREE.LoopRepeat, Infinity);
             this.actions.idle = act;
-            this.playClip('idle', 0.05, 0.92);
+            this.playClip('idle', 0.05, 0.92, true);
           }
         }
+        this.mixer.update(0.016);
       }
+      clone.updateMatrixWorld(true);
+
+      // Compute skinned bounds AFTER armature update so Blender Mixamo hierarchy scaling is baked into height
+      const skinnedBox = new THREE.Box3().setFromObject(clone);
+      const skinnedSize = new THREE.Vector3();
+      skinnedBox.getSize(skinnedSize);
+      const targetHeight = 2.45;
+      const scale = targetHeight / Math.max(0.001, skinnedSize.y);
+      clone.scale.multiplyScalar(scale);
+      clone.updateMatrixWorld(true);
+
+      const scaledBox = new THREE.Box3().setFromObject(clone);
+      const scaledCenter = new THREE.Vector3();
+      scaledBox.getCenter(scaledCenter);
+      clone.position.set(-scaledCenter.x, -scaledBox.min.y, -scaledCenter.z);
+      clone.updateMatrixWorld(true);
+
+      const finalBox = new THREE.Box3().setFromObject(clone);
+      const finalH = Math.max(0.5, finalBox.max.y - finalBox.min.y);
+      this.chakraUniforms.uWaistMinY.value = finalBox.min.y + finalH * 0.12;
+      this.chakraUniforms.uWaistMaxY.value = finalBox.min.y + finalH * 0.36;
+
+      if (typeof window !== 'undefined') {
+        (window as unknown as Record<string, unknown>).__susanooDebug = {
+          foundBones,
+          standingHipY,
+          skinnedSize: skinnedSize.toArray(),
+          finalMin: finalBox.min.toArray(),
+          finalMax: finalBox.max.toArray(),
+          scale,
+          meshPos: clone.position.toArray(),
+        };
+      }
+
+      this.meshGroup = new THREE.Group();
+      this.meshGroup.add(clone);
+      this.modelPivot.add(this.meshGroup);
 
       this.isLoaded = true;
 
@@ -376,8 +462,8 @@ export class Susanoo3DRenderer {
         act.clampWhenFinished = !loop;
         this.actions[key] = act;
       });
-      if (this.actions.idle && !this.activeClip) {
-        this.playClip('idle', 0.1, 0.9);
+      if (this.actions.idle && (!this.activeClip || this.activeClip === 'idle')) {
+        this.playClip('idle', 0.1, 0.9, true);
       }
     });
   }
@@ -480,14 +566,16 @@ export class Susanoo3DRenderer {
     const pal = PALETTE_COLORS[paletteKey] || PALETTE_COLORS.crimson_gold;
 
     // Update shader uniforms
-    this.chakraMaterial.uniforms.uTime.value = t;
-    this.chakraMaterial.uniforms.uAlpha.value = alpha * 0.94;
-    this.chakraMaterial.uniforms.uAttackFlash.value =
+    this.chakraUniforms.uTime.value = t;
+    this.chakraUniforms.uAlpha.value = alpha * 0.94;
+    this.chakraUniforms.uAttackFlash.value =
       this.attackAnimHoldSec > 0 ? Math.min(1, this.attackAnimHoldSec * 2.2) : 0;
-    this.chakraMaterial.uniforms.uCoreColor.value.copy(pal.core);
-    this.chakraMaterial.uniforms.uMidColor.value.copy(pal.mid);
-    this.chakraMaterial.uniforms.uRimColor.value.copy(pal.rim);
-    this.chakraMaterial.uniforms.uRibColor.value.copy(pal.rib);
+    this.chakraUniforms.uCoreColor.value.copy(pal.core);
+    this.chakraUniforms.uMidColor.value.copy(pal.mid);
+    this.chakraUniforms.uRimColor.value.copy(pal.rim);
+    this.chakraUniforms.uRibColor.value.copy(pal.rib);
+    this.chakraMaterial.color.copy(pal.mid);
+    this.chakraMaterial.emissive.copy(pal.core);
 
     // Orient towering Susanoo toward Rudra's facing direction + authoritative cleave twist on swing
     const yaw = Math.atan2(input.facingX, Math.max(0.28, input.facingY * 0.65 + 0.55));

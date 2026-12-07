@@ -14,6 +14,7 @@ interface KeepersShrineModalProps {
   isOpen: boolean;
   ranks: ShrineRanks;
   availableKarma: number;
+  isDebugMode?: boolean;
   onPurchase: (id: UpgradeId) => void;
   onStartChamber: (chamberIndex: number) => void;
   onClose: () => void;
@@ -23,6 +24,7 @@ export default function KeepersShrineModal({
   isOpen,
   ranks,
   availableKarma,
+  isDebugMode = false,
   onPurchase,
   onStartChamber,
   onClose,
@@ -73,25 +75,34 @@ export default function KeepersShrineModal({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-xs text-[#d4a548] tracking-wider">
+                    <span className="text-[11px] font-mono-num text-[#d4a548] tracking-wider uppercase">
                       {spec.sanskritName}
                     </span>
-                    <span className="px-2 py-0.5 text-[11px] font-mono-num bg-[#1b1920] border border-[#c89d46]/30 text-[#e7dcc6]">
-                      RANK {currentRank}/{spec.maxRank}
-                    </span>
+                    <div className="flex items-center gap-1" title={`Rank ${currentRank} of ${spec.maxRank}`}>
+                      {Array.from({ length: spec.maxRank }).map((_, pipIdx) => (
+                        <span
+                          key={pipIdx}
+                          className={`w-2.5 h-2.5 rotate-45 border ${
+                            pipIdx < currentRank
+                              ? 'bg-[#f2c45a] border-[#fff3cc]'
+                              : 'bg-[#1d181e] border-[#c89d46]/35'
+                          }`}
+                        />
+                      ))}
+                    </div>
                   </div>
 
-                  <h3 className="font-display text-base font-bold tracking-wide text-[#f7efe0] mb-2">
+                  <h3 className="font-display text-base font-bold tracking-wide text-[#f7efe0] mb-1.5">
                     {spec.title}
                   </h3>
 
-                  <p className="text-xs text-[#a99f8e] leading-relaxed mb-3">
-                    {spec.description}
-                  </p>
-
-                  <div className="text-xs font-mono-num text-[#3ee0a8] mb-4">
+                  <div className="inline-block px-2 py-0.5 bg-[#0f1f19] border border-[#3ee0a8]/40 text-xs font-mono-num font-bold text-[#3ee0a8] mb-2">
                     {spec.effectText}
                   </div>
+
+                  <p className="text-xs text-[#a99f8e] leading-relaxed mb-4">
+                    {spec.description}
+                  </p>
                 </div>
 
                 <button
@@ -118,45 +129,53 @@ export default function KeepersShrineModal({
           })}
         </div>
 
-        {/* Footer Actions — Accurate 8-Chamber Act I Boss & Run Deployment */}
+        {/* Footer Actions — Clean Odyssey Entry (Debug Warps gated to ?debug=1) */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[#c89d46]/25 bg-[#110f14]">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              data-testid="jump-boss1-btn"
-              onClick={() => {
-                soundEngine.playFerryPortal();
-                onStartChamber(3);
-                onClose();
-              }}
-              className="px-3 py-2.5 bg-[#261116] hover:bg-[#381820] text-[#ff6b78] border border-[#a83240]/60 text-[11px] font-bold tracking-[0.09em] uppercase transition-colors cursor-pointer whitespace-nowrap"
-            >
-              [CH. 4 BOSS] DUNDUBHI
-            </button>
-            <button
-              type="button"
-              data-testid="jump-guardian-btn"
-              onClick={() => {
-                soundEngine.playFerryPortal();
-                onStartChamber(5);
-                onClose();
-              }}
-              className="px-3 py-2.5 bg-[#1d132b] hover:bg-[#2a1b3d] text-[#d8b4fe] border border-[#8b5cf6]/60 text-[11px] font-bold tracking-[0.09em] uppercase transition-colors cursor-pointer whitespace-nowrap"
-            >
-              [CH. 6] TEMPLE GUARDIAN
-            </button>
-            <button
-              type="button"
-              data-testid="jump-boss2-btn"
-              onClick={() => {
-                soundEngine.playFerryPortal();
-                onStartChamber(7);
-                onClose();
-              }}
-              className="px-3 py-2.5 bg-[#291910] hover:bg-[#3b2416] text-[#ffaa5c] border border-[#b86b28]/60 text-[11px] font-bold tracking-[0.09em] uppercase transition-colors cursor-pointer whitespace-nowrap"
-            >
-              [CH. 8 BOSS] VRIKODARA
-            </button>
+            {isDebugMode ? (
+              <>
+                <button
+                  type="button"
+                  data-testid="jump-boss1-btn"
+                  onClick={() => {
+                    soundEngine.playFerryPortal();
+                    onStartChamber(3);
+                    onClose();
+                  }}
+                  className="px-3 py-2.5 bg-[#261116] hover:bg-[#381820] text-[#ff6b78] border border-[#a83240]/60 text-[11px] font-bold tracking-[0.09em] uppercase transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  [CH. 4 BOSS] DUNDUBHI
+                </button>
+                <button
+                  type="button"
+                  data-testid="jump-guardian-btn"
+                  onClick={() => {
+                    soundEngine.playFerryPortal();
+                    onStartChamber(5);
+                    onClose();
+                  }}
+                  className="px-3 py-2.5 bg-[#1d132b] hover:bg-[#2a1b3d] text-[#d8b4fe] border border-[#8b5cf6]/60 text-[11px] font-bold tracking-[0.09em] uppercase transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  [CH. 6] TEMPLE GUARDIAN
+                </button>
+                <button
+                  type="button"
+                  data-testid="jump-boss2-btn"
+                  onClick={() => {
+                    soundEngine.playFerryPortal();
+                    onStartChamber(7);
+                    onClose();
+                  }}
+                  className="px-3 py-2.5 bg-[#291910] hover:bg-[#3b2416] text-[#ffaa5c] border border-[#b86b28]/60 text-[11px] font-bold tracking-[0.09em] uppercase transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  [CH. 8 BOSS] VRIKODARA
+                </button>
+              </>
+            ) : (
+              <span className="text-xs font-mono-num text-[#9f9380]">
+                Forge permanent blessings with Ashen Karma earned across runs.
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2.5">

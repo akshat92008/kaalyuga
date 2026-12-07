@@ -11,6 +11,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:3100';
 (async () => {
   const browser = await chromium.launch({
     headless: true,
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--disable-web-security']
   });
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });

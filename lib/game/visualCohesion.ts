@@ -431,11 +431,11 @@ export function renderBattleScarsOnFloor(
         row: VRIKODARA_FLIPBOOK_ROWS.MOLTEN_SLAG_GEYSERS,
         x: 0,
         y: 0,
-        width: s.radius * 2.6,
-        height: s.radius * 2.2,
+        width: s.radius * 1.85,
+        height: s.radius * 1.55,
         rotationRad: s.angle,
         scaleY: 0.54,
-        alpha: Math.min(0.65, alpha * 0.72),
+        alpha: Math.min(0.28, alpha * 0.32),
       });
     } else if (s.kind === 'shattered_armor') {
       drawAdditiveFlipbookCell(ctx, {
@@ -523,41 +523,25 @@ export function drawGrounded3DContactShadow(
   ctx.save();
   ctx.translate(shadow.directionalOffsetX, shadow.directionalOffsetY);
   ctx.transform(1, 0, shadow.directionalSkewX, 1, 0, 0);
-  ctx.globalAlpha = Math.min(0.62, shadow.penumbraAlpha * 1.18);
+  ctx.globalAlpha = Math.min(0.72, shadow.penumbraAlpha * 1.35);
   ctx.drawImage(
     stamp,
-    -shadow.penumbraRadiusX,
-    -shadow.penumbraRadiusY,
-    shadow.penumbraRadiusX * 2,
-    shadow.penumbraRadiusY * 2
+    -shadow.penumbraRadiusX * 1.08,
+    -shadow.penumbraRadiusY * 1.08,
+    shadow.penumbraRadiusX * 2.16,
+    shadow.penumbraRadiusY * 2.16
   );
   ctx.restore();
 
-  // 2. Tight boot-level AO core
+  // 2. Tight boot-level AO core (plants shoes/hooves firmly onto weathered temple stone — zero RTS selection ring!)
   ctx.save();
-  ctx.globalAlpha = Math.min(0.94, shadow.aoCoreAlpha * 1.15);
-  const coreRx = shadow.aoCoreRadiusX * 1.18;
-  const coreRy = shadow.aoCoreRadiusY * 1.18;
+  ctx.globalAlpha = Math.min(0.96, shadow.aoCoreAlpha * 1.24);
+  const coreRx = shadow.aoCoreRadiusX * 1.24;
+  const coreRy = shadow.aoCoreRadiusY * 1.24;
   ctx.drawImage(stamp, -coreRx, -coreRy, coreRx * 2, coreRy * 2);
   ctx.restore();
 
-  // 3. Subtle saffron (#ffb347) foot contact ring on floor Layer 2 for Rudra so player never loses center in 8-enemy swarms
-  const isRudraFootRing =
-    params.isPlayer ||
-    params.accentColor === '#ffb347' ||
-    params.accentColor === '#d4a548';
-  if (isRudraFootRing) {
-    const saffronStamp = getSharedSaffronFootStampCanvas();
-    if (saffronStamp) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = 0.58;
-      const ringRx = params.baseRadius * 1.48;
-      const ringRy = params.baseRadius * 0.68;
-      ctx.drawImage(saffronStamp, -ringRx, -ringRy, ringRx * 2, ringRy * 2);
-      ctx.restore();
-    }
-  }
+  void getSharedSaffronFootStampCanvas;
 
   ctx.restore();
 }
@@ -593,13 +577,13 @@ export function renderWeaponTipStarburstGlint(
   nowMs: number
 ): void {
   const frameCol = Math.floor(nowMs * 0.012) % 4;
+  const isParriable = glint.primaryColor === '#ffd86b';
   drawAdditiveFlipbookCell(ctx, {
     sheetSpec: PHASE2_VFX_SHEETS.parryAndHitSparks4x2,
     col: frameCol,
-    row:
-      glint.primaryColor === '#ffd86b'
-        ? PARRY_SPARKS_FLIPBOOK_ROWS.VEDIC_PARRY_FLASH
-        : PARRY_SPARKS_FLIPBOOK_ROWS.DIRECTIONAL_HIT_SPLATTER,
+    row: isParriable
+      ? PARRY_SPARKS_FLIPBOOK_ROWS.VEDIC_PARRY_FLASH
+      : PARRY_SPARKS_FLIPBOOK_ROWS.DIRECTIONAL_HIT_SPLATTER,
     x: glint.x,
     y: glint.y,
     width: glint.starRadius * 3.4,
@@ -607,4 +591,34 @@ export function renderWeaponTipStarburstGlint(
     rotationRad: nowMs * 0.0055,
     alpha: 0.92,
   });
+
+  // High-contrast Sekiro-style 4-point starburst & counter prompt (Gold = [SHIFT] Parry, Crimson = [SPACE] Dodge)
+  const r = Math.max(13, glint.starRadius * 0.92);
+  ctx.save();
+  ctx.translate(glint.x, glint.y);
+  ctx.strokeStyle = isParriable ? '#ffd86b' : '#ff2438';
+  ctx.fillStyle = isParriable ? 'rgba(255, 240, 175, 0.94)' : 'rgba(255, 84, 102, 0.94)';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.45);
+  ctx.lineTo(r * 0.28, -r * 0.28);
+  ctx.lineTo(r * 1.45, 0);
+  ctx.lineTo(r * 0.28, r * 0.28);
+  ctx.lineTo(0, r * 1.45);
+  ctx.lineTo(-r * 0.28, r * 0.28);
+  ctx.lineTo(-r * 1.45, 0);
+  ctx.lineTo(-r * 0.28, -r * 0.28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = "900 9.5px 'Plus Jakarta Sans', sans-serif";
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#0c0506';
+  const label = isParriable ? 'PARRY [SHIFT]' : 'DODGE [SPACE]';
+  ctx.strokeText(label, 0, -r * 1.65);
+  ctx.fillStyle = isParriable ? '#ffe27a' : '#ff4d63';
+  ctx.fillText(label, 0, -r * 1.65);
+  ctx.restore();
 }

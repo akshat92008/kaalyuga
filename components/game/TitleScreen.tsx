@@ -143,10 +143,16 @@ export function TitleScreen({
   return (
     <section
       aria-label="Title Screen"
-      className={`fixed inset-0 z-30 flex flex-col justify-between px-8 py-9 md:px-16 md:py-14 overflow-hidden select-none bg-[#050405] transition-opacity duration-500 ease-out ${
+      className={`fixed inset-0 z-30 flex flex-col justify-between px-8 py-4 md:px-16 md:py-10 overflow-hidden select-none bg-[#050405] transition-opacity duration-500 ease-out ${
         isTransitioningOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
+      {/* Layer 0: Immediate High-Contrast Painted Title Backdrop (renders at t=0ms with zero black fade delay) */}
+      <img
+        src={GAME_ASSETS.titleBackdrop}
+        alt="Kaliyuga: The Bleeding Crown"
+        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none scale-[1.16] origin-top-left brightness-[0.94] contrast-[1.08]"
+      />
       {/* Layer 1: Full-Bleed Homescreen Cinematic MP4 Video (100% Muted) */}
       <video
         ref={videoRef}
@@ -175,8 +181,8 @@ export function TitleScreen({
             e.currentTarget.volume = 0;
           }
         }}
-        className={`absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none transition-all duration-1000 ease-out ${
-          bgLoaded ? 'opacity-100 scale-[1.01]' : 'opacity-0 scale-[1.05]'
+        className={`absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none origin-top-left transition-all duration-1000 ease-out ${
+          bgLoaded ? 'opacity-100 scale-[1.16]' : 'opacity-0 scale-[1.18]'
         } brightness-[0.94] contrast-[1.08]`}
       >
         <source src={GAME_ASSETS.titleVideo1080p} type="video/mp4" />
@@ -200,7 +206,7 @@ export function TitleScreen({
       />
 
       {/* Top-Left & Main Menu Area (Positioned Beneath the Blood Eclipse on the Left) */}
-      <div className="relative z-10 my-auto max-w-2xl w-full pt-16 md:pt-24">
+      <div className="relative z-10 my-auto max-w-2xl w-full pt-0 md:pt-6">
         {/* Torn Blood-Crimson Banner + Carved Gold KALIYUGA Crest */}
         <div className="relative inline-block mb-10 md:mb-12">
           {/* Blood-Crimson Brushstroke Backing */}

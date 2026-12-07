@@ -319,41 +319,49 @@ export interface DynamicCameraInput {
   susanooActive: boolean;
   currentZoom: number;
   dt: number;
+  /** World-space separation in pixels between Rudra and the active boss, for responsive duel framing. */
+  fighterSeparationPx?: number;
 }
 
 /**
  * Dynamic Cinematic Camera Zoom:
- * - Standard chambers: `0.94` so stone halls feel monumental while keeping Rudra & foes crisp
- * - Hub sanctuary: `0.96` so Savitri, Lohakara, and Ferry Gate frame comfortably together
- * - Boss encounters: smoothly widens to `0.81` (Dundubhi/Vrikodara) or `0.86` (Temple Guardian)
- * - Susanoo active: subtly widens by `-0.04` so the towering spectral torso breathes cleanly
+ * - Standard chambers: `1.20` so Rudra's armor, facial detail, weapon choreography & enemies read like a console anime brawler
+ * - Hub sanctuary: `1.08` so Savitri, Lohakara, and Ferry Gate frame comfortably together
+ * - Boss encounters: distance-aware duel framing (`0.96`..`1.10`) keeping both Rudra and towering Dundubhi/Vrikodara clear of the HUD
+ * - Susanoo active: subtly widens by `-0.04` so the spectral mantle breathes cleanly
  */
 export function computeDynamicArenaCameraZoom(input: DynamicCameraInput): number {
-  let target = 1.12;
+  let target = 1.20;
   if (input.isHub) {
-    target = 1.06;
+    target = 1.08;
   } else if (input.hasActiveBoss) {
-    target = input.bossKind === 'semi_boss' ? 1.0 : 0.94;
+    const baseBossZoom = input.bossKind === 'semi_boss' ? 1.12 : 1.04;
+    if (typeof input.fighterSeparationPx === 'number' && Number.isFinite(input.fighterSeparationPx)) {
+      const farBlend = Math.max(0, Math.min(1, (input.fighterSeparationPx - 240) / 360));
+      target = baseBossZoom - farBlend * 0.09;
+    } else {
+      target = input.bossKind === 'semi_boss' ? 1.08 : 1.00;
+    }
   }
   if (input.susanooActive && !input.isHub) {
-    target = Math.max(0.88, target - 0.04);
+    target = Math.max(0.92, target - 0.04);
   }
-  const t = Math.min(1, Math.max(0, input.dt * 2.8));
+  const t = Math.min(1, Math.max(0, input.dt * 3.0));
   return input.currentZoom + (target - input.currentZoom) * t;
 }
 
 /**
  * Heroic Character Draw Sizes (calibrated for Ufotable anime combat intimacy while
- * bosses retain towering monumental scale under dynamic zoom).
+ * bosses retain towering monumental scale under dynamic duel framing).
  */
 export const HEROIC_DRAW_SIZES = {
-  rudra: 146,
-  susanoo: 368,
-  regularMin: 138,
-  regularMax: 164,
-  semiBoss: 256,
-  dundubhi: 312,
-  vrikodara: 332,
-  savitriHub: 158,
-  lohakaraHub: 184,
+  rudra: 172,
+  susanoo: 336,
+  regularMin: 164,
+  regularMax: 194,
+  semiBoss: 286,
+  dundubhi: 356,
+  vrikodara: 378,
+  savitriHub: 178,
+  lohakaraHub: 204,
 } as const;

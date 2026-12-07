@@ -230,17 +230,14 @@ export default function BoonModal({
         <div className="pointer-events-none absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-[#f5c451]" />
 
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#c89d46]/30 pb-4 mb-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#c89d46]/30 pb-4 mb-5">
           <div>
             <div className="text-xs font-mono-num tracking-[0.2em] text-[#d4a548] uppercase mb-1">
-              RUN UPGRADE ALTAR · CHAMBER {chamberId}/{CHAMBERS.length}
+              CELESTIAL BOON ALTAR · CHAMBER {chamberId}/{CHAMBERS.length}
             </div>
             <h2 className="font-display text-2xl md:text-3xl font-bold tracking-wider text-[#f7efe0]">
-              CHOOSE 1 BOON (LASTS THIS RUN)
+              CHOOSE ONE DIVINE BLESSING
             </h2>
-            <p className="text-xs md:text-sm text-[#c7bba6] mt-1">
-              Compare the practical effect and numerical stat boost first. Hover or focus any card for mythic lore.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -364,19 +361,13 @@ export default function BoonModal({
                     {guide ? guide.oneSentenceEffect : boon.summary}
                   </p>
 
-                  {/* 5. Visible Build Synergy Explanation */}
-                  <div
-                    className={`mb-3 px-2.5 py-2 border text-[11px] leading-snug font-mono-num ${
-                      synergy.active
-                        ? 'bg-[#192818]/90 border-[#a8ff78]/60 text-[#c9ffad]'
-                        : 'bg-[#181522] border-white/10 text-[#b8ac98]'
-                    }`}
-                  >
-                    <strong className={synergy.active ? 'text-[#a8ff78]' : 'text-[#d4a548]'}>
-                      {synergy.active ? '✦ BUILD SYNERGY: ' : 'HOW IT FITS: '}
-                    </strong>
-                    {synergy.label}
-                  </div>
+                  {/* 5. Synergy Highlight (only shown when active so cards stay clean & scannable) */}
+                  {synergy.active && (
+                    <div className="mb-3 px-2.5 py-1.5 border text-[11px] leading-snug font-mono-num bg-[#192818]/90 border-[#a8ff78]/60 text-[#c9ffad]">
+                      <strong className="text-[#a8ff78]">✦ SYNERGY: </strong>
+                      {synergy.label}
+                    </div>
+                  )}
                 </div>
 
                 {/* 6. Patron Identity & Expandable Mythic Flavor */}
@@ -386,10 +377,10 @@ export default function BoonModal({
                       className="text-[11px] font-mono-num font-bold uppercase tracking-wider"
                       style={{ color: patron.accentColor }}
                     >
-                      PATRON: {patron.name}
+                      {patron.name}
                     </span>
                     <span className="text-[10px] font-mono-num text-[#8f8473]">
-                      {isExpanded ? 'LORE ▲' : 'HOVER FOR LORE ▼'}
+                      {isExpanded ? 'LORE ▲' : 'HOVER FOR LORE'}
                     </span>
                   </div>
 
@@ -403,8 +394,8 @@ export default function BoonModal({
                   )}
 
                   <div className="mt-1 flex items-center justify-between text-xs font-mono-num text-[#b8ac98] group-hover:text-[#f7efe0]">
-                    <span>SELECT UPGRADE</span>
-                    <span className="text-[#f5c451] font-bold">PRESS [{keyNum}] →</span>
+                    <span>CLAIM BLESSING</span>
+                    <span className="text-[#f5c451] font-bold">[{keyNum}] →</span>
                   </div>
                 </div>
               </button>
@@ -412,12 +403,9 @@ export default function BoonModal({
           })}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num text-[#a89d89]">
-          <span>
-            CURRENCY GUIDE: <strong className="text-[#e6b8ff]">REROLLS</strong> refresh boon cards for free this run ·{' '}
-            <strong className="text-[#f5c451]">ASHEN KARMA</strong> buys permanent upgrades at the Homa Shrine between runs.
-          </span>
-          <span className="text-[#f5c451] font-bold">SHORTCUT: PRESS [1] [2] [3]</span>
+        <div className="mt-4 flex items-center justify-between gap-2 text-xs font-mono-num text-[#a89d89]">
+          <span>Run-only blessings stack with permanent Homa Shrine upgrades.</span>
+          <span className="text-[#f5c451] font-bold">KEYS [1] · [2] · [3]</span>
         </div>
       </div>
     </div>

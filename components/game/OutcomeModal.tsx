@@ -331,7 +331,7 @@ export default function OutcomeModal({
           </div>
         </div>
       ) : (
-        <div className="w-full max-w-2xl bg-[#0b0a0e] border border-[#d4a548]/75 px-6 py-7 md:px-8 md:py-8 text-center shadow-[0_24px_80px_rgba(0,0,0,0.96)]">
+        <div className={`w-full ${mode === 'victory' ? 'max-w-4xl px-6 py-5 md:px-7 md:py-5' : 'max-w-2xl px-6 py-7 md:px-8 md:py-8'} bg-[#0b0a0e] border border-[#d4a548]/75 text-center shadow-[0_24px_80px_rgba(0,0,0,0.96)]`}>
           {mode === 'paused' && (
             <>
               <div className="text-xs tracking-[0.26em] text-[#d4a548] uppercase mb-1.5">
@@ -431,30 +431,29 @@ export default function OutcomeModal({
 
           {mode === 'victory' && (
             <>
-              <div className="text-xs font-mono-num tracking-[0.26em] text-[#d4a548] uppercase mb-1.5">
-                ACT ONE COMPLETE · SHARD I OF VI RECLAIMED · प्रथम खण्ड पूर्ण
+              <div className="text-[11px] font-mono-num tracking-[0.26em] text-[#d4a548] uppercase mb-1">
+                ACT I COMPLETE · SHARD I OF VI RECLAIMED · प्रथम खण्ड पूर्ण
               </div>
-              <h2 className="font-display text-3xl md:text-4xl font-bold tracking-[0.12em] text-[#f9e79f] mb-1.5 leading-tight uppercase">
-                TO BE CONTINUED
+              <h2 className="font-display text-2xl md:text-3xl font-bold tracking-[0.12em] text-[#f9e79f] mb-1 leading-tight uppercase">
+                THE FIRST TRUTH
               </h2>
-              <div className="text-xs font-mono-num tracking-[0.2em] text-[#ff9e6b] uppercase mb-3">
-                END OF ACT I VERTICAL SLICE · FIVE SHARDS OF THE MANI REMAIN
+              <div className="text-[11px] font-mono-num tracking-[0.2em] text-[#ff9e6b] uppercase mb-2.5">
+                FIVE SHARDS OF THE MANI REMAIN IN KURUKSHETRA
               </div>
-              <p className="text-xs md:text-sm text-[#d8ccb8] max-w-lg mx-auto leading-relaxed mb-4">
-                Dundubhi’s bronze war-drum is split and Vrikodara’s furnace is finally quiet. In
-                your fist rests the First of Six Mani Shards—and on Sanjaya’s chronicle,
-                the first royal lie has been struck through:{' '}
-                <em className="text-[#f5c451]">it was a camp, not a fortress</em>.
+              <p className="text-xs md:text-sm text-[#d8ccb8] max-w-2xl mx-auto leading-snug mb-3.5">
+                Dundubhi’s bronze war-drum is split and Vrikodara’s furnace is quiet. In your fist
+                rests the First of Six Mani Shards—and on Sanjaya’s chronicle, the first royal lie
+                has been struck through: <em className="text-[#f5c451]">it was a camp, not a fortress</em>.
               </p>
 
-              {/* Run Combat & Build Recap Panel (Learning Value + Next Strategy) */}
-              <div className="text-left bg-[#121017] border border-[#c89d46]/35 p-4 mb-5">
-                <div className="text-[11px] font-mono-num tracking-[0.18em] text-[#f5c451] uppercase font-bold mb-2.5">
+              {/* Run Combat & Build Recap Panel (Single-screen 100vh compact layout) */}
+              <div className="text-left bg-[#121017] border border-[#c89d46]/35 p-3.5 mb-3.5">
+                <div className="text-[10px] font-mono-num tracking-[0.18em] text-[#f5c451] uppercase font-bold mb-2">
                   RUN RECAP &amp; BUILD ANALYSIS
                 </div>
 
                 {/* Combat Metrics Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 pb-3 mb-3 border-b border-white/10 text-center font-mono-num">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pb-2.5 mb-2.5 border-b border-white/10 text-center font-mono-num">
                   <div className="bg-[#181520] p-2 border border-white/5">
                     <div className="text-[10px] text-[#9c917e] uppercase">CLEAR TIME</div>
                     <div className="text-sm font-bold text-[#f7efe0]">
@@ -530,15 +529,14 @@ export default function OutcomeModal({
                 )}
               </div>
 
-              {/* Indie Vertical Slice Community Support Panel */}
-              <div className="text-left bg-[#140e0b] border border-[#d4a548]/65 p-3.5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {/* Act II Continuation Notice */}
+              <div className="text-left bg-[#140e0b] border border-[#d4a548]/55 p-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="text-[10px] font-mono-num tracking-[0.2em] text-[#f5c451] uppercase font-bold mb-0.5">
-                    SUPPORT KALIYUGA · INDIE VERTICAL SLICE ROADMAP
+                  <div className="text-[10px] font-mono-num tracking-[0.18em] text-[#f5c451] uppercase font-bold">
+                    ACT II CONTINUATION &amp; CHRONICLE
                   </div>
                   <p className="text-xs text-[#dfd3be] leading-snug">
-                    Help fund Steam Direct release, the Samudra Manthan animated Prologue, Lord
-                    Vishnu boss duel, and Acts II–VI of Rudra&apos;s redemption.
+                    Carry your reclaimed Ashen Karma into the Homa Shrine or test a new Astra &amp; Boon path across Act I.
                   </p>
                 </div>
                 <button
@@ -547,15 +545,15 @@ export default function OutcomeModal({
                     if (typeof navigator !== 'undefined' && navigator.clipboard) {
                       navigator.clipboard
                         .writeText(
-                          'I just cleared Act I of Kaliyuga: The Bleeding Crown! Support the indie vertical slice & Steam launch.'
+                          'I just cleared Act I of Kaliyuga: The Bleeding Crown!'
                         )
                         .catch(() => {});
                     }
                     setSupportCopied(true);
                   }}
-                  className="px-4 py-2 bg-[#b81d2a] hover:bg-[#cf2534] text-[#fff6e8] border border-[#f5c451]/75 font-display font-bold text-[11px] tracking-[0.14em] uppercase cursor-pointer shrink-0"
+                  className="px-3.5 py-2 bg-[#b81d2a] hover:bg-[#cf2534] text-[#fff6e8] border border-[#f5c451]/75 font-display font-bold text-[10px] tracking-[0.14em] uppercase cursor-pointer shrink-0"
                 >
-                  {supportCopied ? 'SHARE MESSAGE COPIED ✓' : 'BACK & SHARE SLICE'}
+                  {supportCopied ? 'CHRONICLE COPIED ✓' : 'SHARE RUN SUMMARY'}
                 </button>
               </div>
 

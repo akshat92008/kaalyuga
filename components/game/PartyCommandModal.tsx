@@ -544,24 +544,41 @@ export function PartyCommandModal({
                         <div>
                           <div className="flex items-center justify-between text-xs font-mono-num text-[#d4a548]">
                             <span>[{wCfg.hotkey}] {wCfg.sanskritName}</span>
-                            <span style={{ color: aspectBonus.aspectSpec.accentColor }}>
-                              ASPECT RANK {aspectBonus.aspectRank}/5
-                            </span>
+                            <div className="flex items-center gap-1" title={`Aspect Rank ${aspectBonus.aspectRank}/5`}>
+                              {Array.from({ length: 5 }).map((_, idx) => (
+                                <span
+                                  key={idx}
+                                  className={`w-2 h-2 rotate-45 border ${
+                                    idx < aspectBonus.aspectRank
+                                      ? 'bg-[#f5c451] border-[#fff4cc]'
+                                      : 'bg-[#1a1620] border-[#c89d46]/30'
+                                  }`}
+                                />
+                              ))}
+                            </div>
                           </div>
-                          <div className="font-display text-sm font-bold text-[#f7efe0] mt-1">
+                          <div className="font-display text-base font-bold text-[#f7efe0] mt-1">
                             {wCfg.englishName}
                           </div>
                           <div
-                            className="text-xs font-semibold mt-1"
+                            className="inline-block px-2 py-0.5 mt-1.5 text-xs font-semibold bg-[#18121a] border border-white/10"
                             style={{ color: aspectBonus.aspectSpec.accentColor }}
                           >
                             {aspectBonus.aspectSpec.aspectName}
                           </div>
-                          <p className="text-[11px] text-[#a89c8a] mt-1 leading-snug">
+                          <p className="text-[11px] text-[#a89c8a] mt-1.5 leading-snug">
                             {aspectBonus.aspectSpec.passiveDescription}
                           </p>
-                          <div className="text-[11px] font-mono-num text-[#d8ccb8] mt-2">
-                            Proc Burst: <strong className="text-[#ffd86b]">{aspectBonus.procDamage} DMG</strong> · Posture <strong className="text-[#3ee0a8]">×{aspectBonus.postureMultiplier.toFixed(2)}</strong> · Crit <strong className="text-[#38bdf8]">+{Math.round(aspectBonus.bonusCritChance * 100)}%</strong>
+                          <div className="flex flex-wrap gap-1.5 text-[11px] font-mono-num text-[#d8ccb8] mt-2">
+                            <span className="px-1.5 py-0.5 bg-[#120e16] border border-[#c89d46]/25">
+                              <strong className="text-[#ffd86b]">{aspectBonus.procDamage}</strong> Burst
+                            </span>
+                            <span className="px-1.5 py-0.5 bg-[#120e16] border border-[#c89d46]/25">
+                              <strong className="text-[#3ee0a8]">×{aspectBonus.postureMultiplier.toFixed(2)}</strong> Break
+                            </span>
+                            <span className="px-1.5 py-0.5 bg-[#120e16] border border-[#c89d46]/25">
+                              <strong className="text-[#38bdf8]">+{Math.round(aspectBonus.bonusCritChance * 100)}%</strong> Crit
+                            </span>
                           </div>
                         </div>
 
@@ -636,18 +653,35 @@ export function PartyCommandModal({
                           >
                             <div className="flex items-center justify-between text-[11px] font-mono-num">
                               <span style={{ color: item.accentColor }}>
-                                {item.rarity} · +{lvl}
+                                {item.rarity}
                               </span>
-                              <span className="text-[#9c917e]">{item.sanskritName}</span>
+                              <div className="flex items-center gap-1" title={`Relic Rank +${lvl}/5`}>
+                                {Array.from({ length: 5 }).map((_, pipIdx) => (
+                                  <span
+                                    key={pipIdx}
+                                    className={`w-1.5 h-1.5 rotate-45 border ${
+                                      pipIdx < lvl
+                                        ? 'bg-[#f5c451] border-[#fff4cc]'
+                                        : 'bg-[#15121a] border-[#c89d46]/30'
+                                    }`}
+                                  />
+                                ))}
+                              </div>
                             </div>
                             <div className="font-display text-sm font-bold text-[#f7efe0] mt-0.5">
                               {item.name}
                             </div>
                             <p className="text-xs text-[#a89c8a] mt-1">{item.description}</p>
-                            <div className="text-[11px] font-mono-num text-[#d8ccb8] mt-2">
-                              +{Math.round(item.baseMaxHpBonus * (1 + (lvl - 1) * 0.2))} HP · +
-                              {Math.round(item.baseDamagePct * (1 + (lvl - 1) * 0.2))}% Dmg · +
-                              {Math.round(item.baseCritChancePct * (1 + (lvl - 1) * 0.2))}% Crit
+                            <div className="flex flex-wrap gap-1.5 text-[11px] font-mono-num text-[#d8ccb8] mt-2">
+                              <span className="px-1.5 py-0.5 bg-[#120e16] border border-[#c89d46]/25 text-[#3ee0a8]">
+                                +{Math.round(item.baseMaxHpBonus * (1 + (lvl - 1) * 0.2))} HP
+                              </span>
+                              <span className="px-1.5 py-0.5 bg-[#120e16] border border-[#c89d46]/25 text-[#f5c451]">
+                                +{Math.round(item.baseDamagePct * (1 + (lvl - 1) * 0.2))}% DMG
+                              </span>
+                              <span className="px-1.5 py-0.5 bg-[#120e16] border border-[#c89d46]/25 text-[#38bdf8]">
+                                +{Math.round(item.baseCritChancePct * (1 + (lvl - 1) * 0.2))}% CRIT
+                              </span>
                             </div>
 
                             <div className="flex items-center gap-2 mt-3">

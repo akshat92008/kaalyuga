@@ -452,6 +452,8 @@ interface EnemyEntity {
   furnaceEmpoweredTimer?: number;
   idleFreezeAgeSec?: number;
   footstepTimer?: number;
+  phaseLockTimer?: number;
+  phaseTransitionArmorTimer?: number;
 }
 
 interface DestructiblePropEntity {
@@ -1314,6 +1316,7 @@ export default function KaliyugaArena() {
         sim.input.bufferTimer = 0;
         sim.hitstopTimer = 0;
         sim.slowMoTimer = 0;
+        sim.battleScars = [];
         sim.activeAstraZones.length = 0;
         // QA only: don't let the previous Astra's short-lived lightning and
         // spark pools obscure the next stance or execution contact screenshot.
@@ -1751,31 +1754,33 @@ export default function KaliyugaArena() {
         upper.includes('ASPECT OF') ||
         upper.includes('SHATTERED!') ||
         upper.includes('CAULDRON DETONATED') ||
-        upper.includes('BLOOD-SHARD LODGED')
+        upper.includes('BLOOD-SHARD LODGED') ||
+        upper.includes('GUARDIAN') ||
+        upper.includes('TRAIT')
       ) {
         return;
       }
 
       let cleanText = text;
       if (upper.includes('RIPOSTE')) {
-        cleanText = '⚡ RIPOSTE!';
+        cleanText = '⚡ RIPOSTE';
       } else if (upper.includes('SEE-THROUGH') || upper.includes('RESOLUTE')) {
-        cleanText = '⚡ COUNTER!';
+        cleanText = '⚡ COUNTER';
       } else if (upper.includes('POSTURE BROKEN')) {
-        cleanText = 'BROKEN! [F]';
+        cleanText = 'BROKEN [F]';
       } else if (upper.includes('PERFECT PARRY') || upper.includes('GOLDEN DEFLECT')) {
-        cleanText = '✦ PARRY!';
+        cleanText = '✦ PARRY';
       } else if (upper.includes('GUARD PARRIED') || upper.includes('BOSS PARRIED')) {
-        cleanText = 'DEFLECTED';
+        cleanText = 'DEFLECT';
       } else if (upper.includes('RUDRA-KOPA')) {
-        cleanText = 'RUDRA-KOPA!';
+        cleanText = 'RUDRA-KOPA';
       } else if (upper.includes('PRALAYA') || upper.includes('SUDARSHANA') || upper.includes('BRAHMASHIRA')) {
         return;
       } else if (cleanText.includes('·')) {
         cleanText = cleanText.split('·')[0].trim();
       }
-      if (cleanText.length > 22) {
-        cleanText = cleanText.slice(0, 20).trim();
+      if (cleanText.length > 16) {
+        cleanText = cleanText.slice(0, 15).trim();
       }
 
       const pool = simRef.current.floatingTexts;
@@ -1842,8 +1847,8 @@ export default function KaliyugaArena() {
           pool[i].text = cleanText;
           pool[i].subtext = undefined;
           pool[i].color = color;
-          pool[i].maxLife = 0.62;
-          pool[i].life = 0.62;
+          pool[i].maxLife = 0.52;
+          pool[i].life = 0.52;
           pool[i].scale = Math.min(1.18, scale * 0.96);
           return;
         }
@@ -1868,7 +1873,7 @@ export default function KaliyugaArena() {
       const y = normY * canvasH;
 
       if (type === 'dundubhi') {
-        const dundubhiHp = scaleEnemyHpByDifficulty(1950, difficultyTierRef.current);
+        const dundubhiHp = scaleEnemyHpByDifficulty(2450, difficultyTierRef.current);
         return {
           id,
           type: 'dundubhi',
@@ -1913,13 +1918,15 @@ export default function KaliyugaArena() {
           scaleY: 1,
           koTimer: 0,
           phase: 1,
+          phaseLockTimer: 5.5,
+          phaseTransitionArmorTimer: 0,
           scorchTimer: 0,
           scorchTickAccum: 0,
         };
       }
 
       if (type === 'vrikodara') {
-        const vrikHp = scaleEnemyHpByDifficulty(2600, difficultyTierRef.current);
+        const vrikHp = scaleEnemyHpByDifficulty(3100, difficultyTierRef.current);
         return {
           id,
           type: 'vrikodara',
@@ -1964,6 +1971,8 @@ export default function KaliyugaArena() {
           scaleY: 1,
           koTimer: 0,
           phase: 1,
+          phaseLockTimer: 6.0,
+          phaseTransitionArmorTimer: 0,
           scorchTimer: 0,
           scorchTickAccum: 0,
         };
@@ -3353,7 +3362,7 @@ export default function KaliyugaArena() {
       p.stance = next;
       const cfg = STANCE_CONFIGS[next];
       webglDemonSlayerVfxRef.current?.spawnBladeGlint({
-        x: p.x + p.facing * 12, y: p.y - 33, scale: 0.46,
+        x: p.x + p.facing * 26, y: p.y - 42, scale: 0.32,
         palette: next === 'pillar' ? 'wind' : next === 'thrust' ? 'thunder' : 'hinokami',
       });
       spawnParticles(p.x, p.y - 25, 10, '#f2c45a', 95, 3.5, 40);
@@ -3371,7 +3380,7 @@ export default function KaliyugaArena() {
       p.weapon = weapon;
       const cfg = WEAPON_CONFIGS[weapon];
       webglDemonSlayerVfxRef.current?.spawnBladeGlint({
-        x: p.x + p.facing * 12, y: p.y - 33, scale: 0.50,
+        x: p.x + p.facing * 28, y: p.y - 42, scale: 0.34,
         palette: weapon === 'khanda_dual' ? 'wind' : weapon === 'trishula_great' ? 'hinokami' : 'sun',
       });
       spawnParticles(p.x, p.y - 25, 10, cfg.accentColor, 95, 3.5, 40);
@@ -5035,10 +5044,10 @@ export default function KaliyugaArena() {
       webglDemonSlayerVfxRef.current?.spawnVajraCharge(p.x, p.y - 19, heavySlashAngle);
     } else {
       webglDemonSlayerVfxRef.current?.spawnBladeGlint({
-        x: p.x + Math.cos(heavySlashAngle) * 20,
-        y: p.y - 40,
+        x: p.x + p.facing * 28 + Math.cos(heavySlashAngle) * 18,
+        y: p.y - 46 + Math.sin(heavySlashAngle) * 10,
         palette: primaryHeavyPalette,
-        scale: 0.72,
+        scale: 0.40,
       });
     }
 
@@ -5109,14 +5118,16 @@ export default function KaliyugaArena() {
             }
           });
         }
-        sim.battleScars = spawnBattleScar(sim.battleScars, {
-          id: ++sim.nextScarId,
-          kind: 'scorch_crater',
-          x: impactX,
-          y: impactY + 4,
-          angle: p.slashAngle,
-          scale: 0.95 + orbsUsed * 0.18,
-        });
+        if (heavyElement === 'agni' || heavyElement === 'guardian') {
+          sim.battleScars = spawnBattleScar(sim.battleScars, {
+            id: ++sim.nextScarId,
+            kind: 'scorch_crater',
+            x: impactX,
+            y: impactY + 4,
+            angle: p.slashAngle,
+            scale: 0.78 + orbsUsed * 0.12,
+          });
+        }
 
         // Fire Piercing Agni Blood-Wave Projectile when Thrust Heavy or 2+ Tapas Smash Heavy is unleashed!
         if (heavySpec.spawnsPiercingWave) {
@@ -5696,10 +5707,10 @@ export default function KaliyugaArena() {
     // Startup Windup (0% -> 26%): subtle blade-edge glint on Rudra's Parashu axe head only!
     // Slash VFX fires at the exact Active Axe-Cleave Frame (~26% progress) so visuals never precede the axe.
     webglDemonSlayerVfxRef.current?.spawnBladeGlint({
-      x: p.x + Math.cos(capturedAngle) * 18,
-      y: p.y - 36,
+      x: p.x + p.facing * 28 + Math.cos(capturedAngle) * 18,
+      y: p.y - 46 + Math.sin(capturedAngle) * 10,
       palette: lightSlashPalette,
-      scale: isComboFinisher ? 0.78 : 0.56,
+      scale: isComboFinisher ? 0.42 : 0.32,
     });
 
     const strikeWeapon = p.weapon;
@@ -7107,6 +7118,9 @@ export default function KaliyugaArena() {
             ? 'dundubhi'
             : 'vrikodara'
           : null;
+        const fighterSeparationPx = activeBoss
+          ? Math.hypot(activeBoss.x - sim.player.x, activeBoss.y - sim.player.y)
+          : undefined;
         let nextZoom = computeDynamicArenaCameraZoom({
           isHub: isHubCamera,
           hasActiveBoss: Boolean(activeBoss),
@@ -7114,11 +7128,12 @@ export default function KaliyugaArena() {
           susanooActive: sim.player.transformTimer > 0,
           currentZoom: sim.cameraZoom,
           dt,
+          fighterSeparationPx,
         });
         if (cw < 640) nextZoom *= 0.82;
         sim.cameraZoom = nextZoom;
       } else {
-        const rawPresetZoom = sim.cameraPreset === 'tactical_wide' ? 0.82 : 0.98;
+        const rawPresetZoom = sim.cameraPreset === 'tactical_wide' ? 0.86 : 1.08;
         const presetBaseZoom = cw < 640 ? rawPresetZoom * 0.78 : rawPresetZoom;
         const targetZoom =
           presetBaseZoom +
@@ -7128,18 +7143,22 @@ export default function KaliyugaArena() {
       }
       const zoom = sim.cameraZoom;
 
-      // Velocity + Cursor + Boss Look-Ahead so the 2.5D camera glides ahead of Rudra's action
-      const lookAheadX = sim.player.vx * 0.18 + (sim.input.pointerScreenX - cw * 0.5) * 0.14;
-      const lookAheadY = sim.player.vy * 0.15 + (sim.input.pointerScreenY - ch * 0.5) * 0.12;
+      // Velocity + Cursor + Boss Duel Framing so the 2.5D camera keeps Rudra and the active Boss cleanly centered
+      const lookAheadX = sim.player.vx * 0.16 + (sim.input.pointerScreenX - cw * 0.5) * 0.11;
+      const lookAheadY = sim.player.vy * 0.14 + (sim.input.pointerScreenY - ch * 0.5) * 0.09;
       let focusX = sim.player.x + lookAheadX;
-      let focusY = sim.player.y - 18 + lookAheadY;
-      if (activeBoss && Math.hypot(activeBoss.x - sim.player.x, activeBoss.y - sim.player.y) < 1100) {
-        // During a boss entrance the enemy MUST actually be in the shot.
-        // Normal combat keeps Rudra dominant; the authored entrance instead
-        // frames both combatants, then restores the original player bias.
-        const bossWeight = liveCameraRef.current?.kind === 'boss' ? 0.78 : liveCameraRef.current?.kind === 'transformation' ? 0.82 : 0.22;
+      let focusY = sim.player.y - 24 + lookAheadY;
+      if (activeBoss && Math.hypot(activeBoss.x - sim.player.x, activeBoss.y - sim.player.y) < 1200) {
+        // Frame both Rudra and the Boss clearly in boss encounters; keep vertical offset slightly higher
+        // so tall horned silhouettes + upward slashes sit clear of top HUD bars and bottom action bar.
+        const bossWeight =
+          liveCameraRef.current?.kind === 'boss'
+            ? 0.78
+            : liveCameraRef.current?.kind === 'transformation'
+            ? 0.82
+            : 0.34;
         focusX = focusX * (1 - bossWeight) + activeBoss.x * bossWeight;
-        focusY = focusY * (1 - bossWeight) + activeBoss.y * bossWeight;
+        focusY = focusY * (1 - bossWeight) + (activeBoss.y - 54) * bossWeight;
       }
 
       // Clamp camera strictly inside [0, worldW] x [0, worldH] accounting for current zoom
@@ -8231,6 +8250,25 @@ export default function KaliyugaArena() {
           e.x = enemyConstraint.x;
           e.y = enemyConstraint.y;
 
+          // Protect boss phase gating BEFORE death so single mega-bursts step cleanly through Phase 1 -> 2 -> 3
+          if (e.isBoss && e.aiState !== 'ko') {
+            e.phaseLockTimer = Math.max(0, (e.phaseLockTimer ?? 0) - simDt);
+            e.phaseTransitionArmorTimer = Math.max(0, (e.phaseTransitionArmorTimer ?? 0) - simDt);
+            const rawPhase =
+              e.type === 'vrikodara'
+                ? computeVrikodaraPhase(e.hp, e.maxHp)
+                : computeBossPhase(e.hp, e.maxHp);
+            const p2Floor = Math.ceil(e.maxHp * (e.type === 'vrikodara' ? 0.652 : 0.662));
+            const p3Floor = Math.ceil(e.maxHp * (e.type === 'vrikodara' ? 0.252 : 0.332));
+            if (e.phase === 1 && rawPhase > 1 && ((e.phaseLockTimer ?? 0) > 0 || e.hp < p2Floor - 8)) {
+              e.hp = Math.max(e.hp, (e.phaseLockTimer ?? 0) > 0 ? p2Floor + 2 : p2Floor - 4);
+            } else if (e.phase === 2 && ((e.phaseLockTimer ?? 0) > 0 || (e.phaseTransitionArmorTimer ?? 0) > 0)) {
+              e.hp = Math.max(e.hp, p3Floor + 2);
+            } else if (e.phase === 3 && (e.phaseTransitionArmorTimer ?? 0) > 0) {
+              e.hp = Math.max(e.hp, 1);
+            }
+          }
+
           // Check Death -> KO transition
           if (e.hp <= 0 && e.aiState !== 'ko') {
             e.aiState = 'ko';
@@ -8319,12 +8357,20 @@ export default function KaliyugaArena() {
 
           // Boss Phase Transition Check (Vrikodara 65%/25% & Blood Eclipse; Dundubhi War-Drum Roar at <= 50% HP!)
           if (e.isBoss) {
-            const nextPhase =
+            const rawNextPhase =
               e.type === 'vrikodara'
                 ? computeVrikodaraPhase(e.hp, e.maxHp)
                 : computeBossPhase(e.hp, e.maxHp);
-            if (nextPhase > e.phase) {
+            const nextPhase = Math.min(e.phase + 1, rawNextPhase) as 1 | 2 | 3;
+            if (nextPhase > e.phase && (e.phaseLockTimer ?? 0) <= 0) {
               e.phase = nextPhase;
+              e.phaseLockTimer = 6.2;
+              e.phaseTransitionArmorTimer = 1.25;
+              const phaseEntryFloor =
+                nextPhase === 2
+                  ? Math.ceil(e.maxHp * (e.type === 'vrikodara' ? 0.64 : 0.65))
+                  : Math.ceil(e.maxHp * (e.type === 'vrikodara' ? 0.24 : 0.32));
+              e.hp = Math.max(e.hp, phaseEntryFloor);
               // Use a brief boss-specific transformation reveal without
               // replacing an active player execution camera.
               if (liveCameraRef.current?.kind !== 'execution') {
@@ -8350,50 +8396,37 @@ export default function KaliyugaArena() {
                 soundEngine.playVoiceBark('vrikodara_phase2', { priority: 'high' });
                 soundEngine.syncBgmState('playing', 8, true, nextPhase, p.transformTimer > 0);
               }
-              spawnShockwave(e.x, e.y, 240, '#a855f7', 0.48);
-              triggerImpactInversionFlash(bloodDemonArtsRef.current, e.x, e.y - 38, 0.06, '#c026d3');
               const bossPhasePalette: DemonSlayerVfxPalette = nextPhase >= 3 ? 'void' : e.type === 'vrikodara' ? 'magma' : 'bronze';
-              // No oversized magenta wireframe obscuring a phase change.
-              // Existing vortex, timed hit flash, ink trails, shockwave and
-              // voiced phase reveal below already provide the visual climax.
+              // Ground-hugging shockwave ring + upward spark burst + single outward ring so boss stays 100% readable
+              webglDemonSlayerVfxRef.current?.spawnShockwaveRing({
+                x: e.x,
+                y: e.y + 4,
+                radius: 205,
+                palette: bossPhasePalette,
+                duration: 0.56,
+              });
               webglDemonSlayerVfxRef.current?.spawnCycloneVortex({
                 x: e.x,
-                y: e.y - 22,
-                radius: 235,
+                y: e.y - 12,
+                radius: 175,
                 palette: bossPhasePalette,
-                duration: 0.68,
-                ringCount: 3,
-              });
-              webglDemonSlayerVfxRef.current?.spawnSlashRibbon({
-                x: e.x,
-                y: e.y - 28,
-                angle: 0,
-                radius: 215,
-                width: 78,
-                arcSpan: 3.4,
-                direction: 1,
-                palette: bossPhasePalette,
-                duration: 0.52,
-                tiltX: 0.62,
+                duration: 0.46,
+                ringCount: 1,
               });
               webglDemonSlayerVfxRef.current?.spawnSparkBurst({
                 x: e.x,
                 y: e.y - 34,
-                count: 28,
-                speed: 520,
+                count: 24,
+                speed: 480,
                 palette: bossPhasePalette,
               });
-              spawnParticles(e.x, e.y - 38, 42, '#ff5924', 240, 5.5, 80);
+              spawnParticles(e.x, e.y - 38, 28, '#ff5924', 220, 4.8, 70);
               spawnFloatingText(
                 e.x,
                 e.y - 95,
-                e.type === 'vrikodara' && e.phase === 2
-                  ? 'IRON ARMOR SHATTERED · COLOSSAL STATURE UNSEALED (1.25x)!'
-                  : e.phase === 3
-                  ? 'PHASE 3/3 · APOCALYPTIC TITAN TRANSFORMATION (1.42x)!'
-                  : `PHASE ${e.phase}/3 · RAKSHASA WRATH AWAKENED!`,
+                `PHASE ${e.phase}/3`,
                 '#ff6a33',
-                1.32
+                1.18
               );
               sim.bossPhaseBanner =
                 e.type === 'vrikodara'
@@ -8651,6 +8684,14 @@ export default function KaliyugaArena() {
             }
             const movedDist = Math.hypot(stepX, stepY);
             e.aiState = movedDist > 4 * simDt ? 'chase' : 'idle';
+            if (e.isBoss && movedDist > 4 * simDt) {
+              e.footstepTimer = (e.footstepTimer ?? 0) - simDt;
+              if (e.footstepTimer <= 0) {
+                e.footstepTimer = e.phase >= 2 ? 0.36 : 0.44;
+                spawnParticles(e.x + (Math.random() - 0.5) * 24, e.y + 4, 4, '#b89670', 46, 2.2, 16);
+                sim.cameraShakeTrauma = Math.max(sim.cameraShakeTrauma, e.phase >= 2 ? 0.11 : 0.08);
+              }
+            }
 
             const canGuard =
               e.isBoss ||
@@ -10373,12 +10414,16 @@ export default function KaliyugaArena() {
           ctx.save();
           ctx.translate(st.x, st.y);
           ctx.scale(1, 0.54);
-          ctx.strokeStyle = isNear ? st.accentColor : `${st.accentColor}88`;
-          ctx.lineWidth = isNear ? 3 : 1.6;
-          ctx.globalAlpha = isNear ? 0.92 : 0.45 * pulse;
+          const poolR = isNear ? 44 : 30;
+          const emberPool = ctx.createRadialGradient(0, 0, 2, 0, 0, poolR);
+          emberPool.addColorStop(0, isNear ? `${st.accentColor}52` : `${st.accentColor}26`);
+          emberPool.addColorStop(0.55, isNear ? `${st.accentColor}24` : `${st.accentColor}10`);
+          emberPool.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = emberPool;
+          ctx.globalAlpha = 0.85 * pulse;
           ctx.beginPath();
-          ctx.arc(0, 0, isNear ? 48 : 38, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.arc(0, 0, poolR, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
 
           ctx.save();
@@ -10491,29 +10536,37 @@ export default function KaliyugaArena() {
         }
       });
 
-      // Dynamic Demon Slayer Floor Illumination beneath Rudra & active elemental slashes/mandalas
+      // Momentary Elemental Floor Illumination ONLY during active attacks/unleashes (zero permanent RTS selection disc!)
       {
         const bdaPool = bloodDemonArtsRef.current;
         const p = sim.player;
         const playerGlowColor =
-          p.stance === 'pillar'
+          p.transformTimer > 0
+            ? 'rgba(255, 54, 72, '
+            : varunaInfusionTimerRef.current > 0
+            ? 'rgba(56, 232, 255, '
+            : p.stance === 'pillar'
             ? 'rgba(38, 247, 141, '
             : p.stance === 'thrust'
             ? 'rgba(56, 232, 255, '
             : 'rgba(255, 138, 36, ';
-        const isCombating = p.action !== 'idle' || p.slashArcAlpha > 0.08 || p.focusOrbs > 0;
-        if (isCombating) {
-          const rGlow = p.action !== 'idle' ? 165 : 108;
-          const gAlpha = p.action !== 'idle' ? 0.24 : 0.12;
+        const isActiveElementalStrike =
+          p.action === 'heavy_unleash' ||
+          p.action === 'astra' ||
+          p.action === 'execute' ||
+          p.slashArcAlpha > 0.35;
+        if (isActiveElementalStrike) {
+          const rGlow = 124;
+          const gAlpha = 0.11;
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           const pg = ctx.createRadialGradient(p.x, p.y - 8, 6, p.x, p.y - 8, rGlow);
           pg.addColorStop(0, `${playerGlowColor}${gAlpha})`);
-          pg.addColorStop(0.55, `${playerGlowColor}${(gAlpha * 0.42).toFixed(3)})`);
+          pg.addColorStop(0.55, `${playerGlowColor}${(gAlpha * 0.4).toFixed(3)})`);
           pg.addColorStop(1, 'rgba(0, 0, 0, 0)');
           ctx.fillStyle = pg;
           ctx.beginPath();
-          ctx.ellipse(p.x, p.y, rGlow, rGlow * 0.62, 0, 0, Math.PI * 2);
+          ctx.ellipse(p.x, p.y, rGlow, rGlow * 0.58, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
@@ -11174,7 +11227,12 @@ export default function KaliyugaArena() {
               }
             }
 
-            const use3DBakedBoss = sim.enemyRenderMode === 'all_3d' || !boss2DAsset;
+            const use3DBakedBoss =
+              sim.enemyRenderMode === 'all_3d' ||
+              e.type === 'dundubhi' ||
+              e.type === 'vrikodara' ||
+              e.type === 'semi_boss_bloodforge' ||
+              !boss2DAsset;
             let drew3DBakedBoss = false;
 
             if (use3DBakedBoss && sim.state !== 'title') {
@@ -11434,25 +11492,25 @@ export default function KaliyugaArena() {
                 : e.type === 'ironmaw_gladiator' ||
                   e.type === 'ash_cyclone_warden' ||
                   e.type === 'eternal_wheel_warden'
-                ? 136
+                ? Math.round((HEROIC_DRAW_SIZES.regularMin + HEROIC_DRAW_SIZES.regularMax) * 0.5)
                 : HEROIC_DRAW_SIZES.regularMin;
 
             // Fluent combat squash/stretch & lunge interpolation during windup/attack
             const windupCoil =
-              e.aiState === 'windup' ? Math.sin(enemyStateProgress * Math.PI) * 0.05 : 0;
+              e.aiState === 'windup' ? Math.sin(enemyStateProgress * Math.PI) * 0.11 : 0;
             const attackStretch =
-              e.aiState === 'attack' ? Math.sin((1 - enemyStateProgress) * Math.PI) * 0.07 : 0;
-            const animScaleX = e.scaleX * (1 - windupCoil * 0.5 + attackStretch);
-            const animScaleY = e.scaleY * (1 + windupCoil - attackStretch * 0.5);
+              e.aiState === 'attack' ? Math.sin((1 - enemyStateProgress) * Math.PI) * 0.11 : 0;
+            const animScaleX = e.scaleX * (1 - windupCoil * 0.45 + attackStretch);
+            const animScaleY = e.scaleY * (1 + windupCoil * 0.75 - attackStretch * 0.45);
             const lungeOffsetX =
               e.aiState === 'attack'
-                ? Math.cos(e.aimAngle) * Math.sin((1 - enemyStateProgress) * Math.PI) * 8
+                ? Math.cos(e.aimAngle) * Math.sin((1 - enemyStateProgress) * Math.PI) * 12
                 : e.aiState === 'windup'
-                ? -Math.cos(e.aimAngle) * windupCoil * 4
+                ? -Math.cos(e.aimAngle) * windupCoil * 6
                 : 0;
             const lungeOffsetY =
               e.aiState === 'attack'
-                ? Math.sin(e.aimAngle) * Math.sin((1 - enemyStateProgress) * Math.PI) * 5
+                ? Math.sin(e.aimAngle) * Math.sin((1 - enemyStateProgress) * Math.PI) * 7
                 : 0;
             const hitShudderX = isFlash && !recoil ? Math.sin(now * 0.14 + e.id) * 3.5 : 0;
             const hitShudderY = isFlash && !recoil ? Math.cos(now * 0.14 + e.id) * 2.0 : 0;
@@ -12250,7 +12308,7 @@ export default function KaliyugaArena() {
         ctx.drawImage(webglVfx.canvas, 0, 0, cw, ch);
         if (webglVfx.hasBloomFrame) {
           ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.92;
+          ctx.globalAlpha = 0.56;
           ctx.drawImage(webglVfx.bloomCanvas, 0, 0, cw, ch);
         }
         ctx.restore();
@@ -12308,22 +12366,22 @@ export default function KaliyugaArena() {
           null,
           ashIntensity * (sim.graphicsSettings.volumetricFog ? 1 : 0.4)
         );
-        // Framing obsidian edge vignette (preserves 100% clear central arena luminance while deepening psychological atmosphere)
+        // Framing obsidian edge vignette (protects natural prototype lighting in central combat space)
         const dreadBoost =
           sim.storyFlags.rageUses >= mood.corruptionWhisperThreshold || (activeBoss && activeBoss.phase >= 2)
-            ? 0.10
+            ? 0.07
             : 0;
-        const edgeAlpha = Math.min(0.58, mood.vignetteOpacity + dreadBoost);
+        const edgeAlpha = Math.min(0.40, mood.vignetteOpacity * 0.72 + dreadBoost);
         const vig = ctx.createRadialGradient(
           cw * 0.5,
           ch * 0.48,
-          Math.max(cw, ch) * 0.34,
+          Math.max(cw, ch) * 0.42,
           cw * 0.5,
           ch * 0.48,
-          Math.max(cw, ch) * 0.74
+          Math.max(cw, ch) * 0.80
         );
         vig.addColorStop(0, 'rgba(6, 5, 9, 0)');
-        vig.addColorStop(0.65, `rgba(6, 5, 9, ${(edgeAlpha * 0.42).toFixed(3)})`);
+        vig.addColorStop(0.68, `rgba(6, 5, 9, ${(edgeAlpha * 0.36).toFixed(3)})`);
         vig.addColorStop(1, `rgba(4, 3, 7, ${edgeAlpha.toFixed(3)})`);
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, cw, ch);
@@ -13479,25 +13537,27 @@ export default function KaliyugaArena() {
                     ✕
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {CHAMBERS.map((chSpec, idx) => (
-                    <button
-                      key={chSpec.id}
-                      type="button"
-                      onClick={() => {
-                        loadChamber(idx, false);
-                        setControlsOpen(false);
-                      }}
-                      className={`py-1.5 px-2 text-xs font-mono-num border cursor-pointer ${
-                        hud.chamberId === chSpec.id
-                          ? 'bg-[#d4a548] text-[#0c0a0e] border-[#f5ebd6] font-bold'
-                          : 'bg-[#171318] text-[#f5ebd6] border-[#d4a548]/35 hover:border-[#d4a548]'
-                      }`}
-                    >
-                      CH {chSpec.id} {chSpec.isBossChamber ? '★' : ''}
-                    </button>
-                  ))}
-                </div>
+                {isDebugMode && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {CHAMBERS.map((chSpec, idx) => (
+                      <button
+                        key={chSpec.id}
+                        type="button"
+                        onClick={() => {
+                          loadChamber(idx, false);
+                          setControlsOpen(false);
+                        }}
+                        className={`py-1.5 px-2 text-xs font-mono-num border cursor-pointer ${
+                          hud.chamberId === chSpec.id
+                            ? 'bg-[#d4a548] text-[#0c0a0e] border-[#f5ebd6] font-bold'
+                            : 'bg-[#171318] text-[#f5ebd6] border-[#d4a548]/35 hover:border-[#d4a548]'
+                        }`}
+                      >
+                        CH {chSpec.id} {chSpec.isBossChamber ? '★' : ''}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="border-t border-[#d4a548]/25 pt-2 space-y-1 text-[10px] font-mono-num text-[#f5ebd6]/90">
                   <div className="text-[#d4a548] font-bold uppercase tracking-wider mb-1">
                     Keyboard &amp; Mouse Controls
@@ -13668,6 +13728,7 @@ export default function KaliyugaArena() {
           stage={sliceStage}
           storyFlags={storyFlags}
           activeLookModal={activeLookModal}
+          isDebugMode={isDebugMode}
           difficulty={combatDifficulty}
           onChangeDifficulty={(d) => {
             setCombatDifficulty(d);
@@ -13722,9 +13783,9 @@ export default function KaliyugaArena() {
                   });
                   soundEngine.playVoiceBark('dundubhi_intro', { priority: 'high' });
                 } else if (bossUnit.type === 'vrikodara') {
-                  entranceFx?.spawnCycloneVortex({
-                    x: bossUnit.x, y: bossUnit.y - 16,
-                    radius: 152, palette: 'blood', duration: 0.82, ringCount: 2,
+                  entranceFx?.spawnShockwaveRing({
+                    x: bossUnit.x, y: bossUnit.y + 4,
+                    radius: 155, palette: 'blood', duration: 0.64,
                   });
                   entranceFx?.spawnSparkBurst({
                     x: bossUnit.x, y: bossUnit.y - 30,
@@ -13797,6 +13858,7 @@ export default function KaliyugaArena() {
         isOpen={shrineOpen}
         ranks={shrineRanks}
         availableKarma={ashenKarma}
+        isDebugMode={isDebugMode}
         onPurchase={handlePurchaseUpgrade}
         onStartChamber={(chIdx) => startGameAtChamber(chIdx)}
         onClose={() => setShrineOpen(false)}
