@@ -1,5 +1,5 @@
-import KaliyugaArena from '@/components/game/KaliyugaArena';
+import Kaliyuga3DChamber from '@/components/game/Kaliyuga3DChamber';
 
 export default function HomePage() {
-  return <KaliyugaArena />;
+  return <Kaliyuga3DChamber />;
 }

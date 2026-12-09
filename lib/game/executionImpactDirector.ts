@@ -23,11 +23,11 @@ export function executionImpactSignature(
 ): ExecutionImpactSignature {
   switch (variant) {
     case 'downward_crush':
-      return { palette: 'hinokami', strikeRadius: 152, duration: 0.46, sparkCount: 16 };
+      return { palette: 'hinokami', strikeRadius: 158, duration: 0.52, sparkCount: 18 };
     case 'spin_360_cleave':
       return { palette: 'wind', strikeRadius: 174, duration: 0.52, sparkCount: 18 };
     case 'impaling_lunge':
-      return { palette: 'thunder', strikeRadius: 158, duration: 0.42, sparkCount: 14 };
+      return { palette: 'thunder', strikeRadius: 162, duration: 0.48, sparkCount: 16 };
   }
 }
 
@@ -49,8 +49,8 @@ export function spawnExecutionImpactFx(
     case 'downward_crush':
       fx.spawnSlashRibbon({
         x: cx, y: cy - 24, angle: direction, radius: strikeRadius,
-        width: 49, arcSpan: 1.68, direction: 1,
-        palette, duration: 0.38, tiltX: 0.46, openStrike: true,
+        width: 52, arcSpan: 1.78, direction: 1,
+        palette, duration, tiltX: 0.46, openStrike: true,
       });
       break;
     case 'spin_360_cleave':
@@ -67,11 +67,11 @@ export function spawnExecutionImpactFx(
         y1: cy - 23 - Math.sin(direction) * 34,
         x2: cx + Math.cos(direction) * strikeRadius,
         y2: cy - 23 + Math.sin(direction) * strikeRadius * 0.55,
-        width: 18, duration, palette, focused: true, withFloorRing: false,
+        width: 22, duration, palette, focused: true, withFloorRing: false,
       });
       fx.spawnClashStarburst({
-        x: cx, y: cy - 24, scale: 0.84,
-        duration: 0.26, palette,
+        x: cx, y: cy - 24, scale: 0.92,
+        duration: 0.34, palette,
       });
       break;
   }

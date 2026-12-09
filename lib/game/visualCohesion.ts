@@ -425,18 +425,43 @@ export function renderBattleScarsOnFloor(
         alpha: Math.min(0.75, alpha * 0.85),
       });
     } else if (s.kind === 'scorch_crater') {
-      drawAdditiveFlipbookCell(ctx, {
-        sheetSpec: PHASE2_VFX_SHEETS.vrikodaraVacuumAndSlag4x2,
-        col: s.id % 4,
-        row: VRIKODARA_FLIPBOOK_ROWS.MOLTEN_SLAG_GEYSERS,
-        x: 0,
-        y: 0,
-        width: s.radius * 1.22,
-        height: s.radius * 1.02,
-        rotationRad: s.angle,
-        scaleY: 0.54,
-        alpha: Math.min(0.12, alpha * 0.14),
-      });
+      // Crisp charred obsidian fissure star + hairline ember crevices (zero blurry additive orange oval)
+      ctx.rotate(s.angle);
+      ctx.scale(1, 0.54);
+      const r = s.radius * 0.56;
+      ctx.globalAlpha = Math.min(0.72, alpha * 0.72);
+      const soot = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r);
+      soot.addColorStop(0, 'rgba(8, 5, 6, 0.72)');
+      soot.addColorStop(0.55, 'rgba(14, 8, 9, 0.38)');
+      soot.addColorStop(1, 'rgba(14, 8, 9, 0)');
+      ctx.fillStyle = soot;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      const cracks = 6;
+      for (let i = 0; i < cracks; i++) {
+        const a = (i / cracks) * Math.PI * 2 + (s.id % 5) * 0.24;
+        const len = r * (0.68 + ((s.id + i) % 3) * 0.14);
+        const mx = Math.cos(a + 0.12) * len * 0.48;
+        const my = Math.sin(a + 0.12) * len * 0.48;
+        const ex = Math.cos(a) * len;
+        const ey = Math.sin(a) * len;
+        ctx.strokeStyle = 'rgba(6, 4, 5, 0.92)';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 118, 36, 0.55)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(mx, my);
+        ctx.stroke();
+      }
     } else if (s.kind === 'shattered_armor') {
       drawAdditiveFlipbookCell(ctx, {
         sheetSpec: PHASE2_VFX_SHEETS.dundubhiShockwaveAndShatter4x2,

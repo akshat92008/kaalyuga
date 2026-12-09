@@ -17,14 +17,16 @@ export function sampleElementalStroke(
   switch (element) {
     case 'water': {
       const tailLift = fromBlade ? Math.min(1, t * 3.4) : 1;
-      const wave = Math.sin(t * Math.PI * 2.16 - 0.35) * reach * 0.17 * tailLift;
-      const braid = Math.sin(t * Math.PI * 2.8 + lane * 1.6) * reach * 0.042;
-      const crest = Math.exp(-Math.pow((t - 0.84) * 8.5, 2));
-      const bodyWidth = Math.min(62, reach * 0.21);
+      const wave = Math.sin(t * Math.PI * 2.16 - 0.35) * reach * 0.16 * tailLift;
+      const braid = Math.sin(t * Math.PI * 2.8 + lane * 1.6) * reach * 0.038;
+      // Sleek tapering tail -> coiled body -> flared dragon-jaw crest -> snapping fang tip
+      const dragonJaw = Math.exp(-Math.pow((t - 0.78) * 7.2, 2));
+      const snoutTaper = t > 0.84 ? Math.max(0.06, 1 - (t - 0.84) / 0.16) : 1;
+      const bodyWidth = Math.min(46, reach * 0.16);
       return {
-        x: reach * (t - lane * 0.05 * tailLift),
-        y: wave + (braid - lane * 6) * tailLift + (t * t * reach) * 0.04,
-        width: lane === 0 ? bodyWidth * taper + 26 * crest + 2 : 18 * taper + 2,
+        x: reach * (t - lane * 0.045 * tailLift),
+        y: wave + (braid - lane * 5) * tailLift + (t * t * reach) * 0.035,
+        width: (lane === 0 ? bodyWidth * taper * snoutTaper + 34 * dragonJaw : 14 * taper * snoutTaper) + 2,
       };
     }
     case 'wind': {

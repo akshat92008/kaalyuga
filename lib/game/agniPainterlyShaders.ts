@@ -23,17 +23,17 @@ export const AGNI_PAINTERLY_GLSL = /* glsl */ `
       * (1.0 - smoothstep(upperEdge + 0.004, upperEdge + 0.042, v));
     float crest = 1.0 - smoothstep(0.010, 0.052, abs(v - innerEdge));
     float bladeEdge = (1.0 - smoothstep(0.010, 0.058, abs(v - mix(innerEdge, 0.98, head)))) * head;
-    float drawn = brush.a * (1.0 - head) * (0.86 + grain * 0.14);
-    float alpha = max(max(body * 0.92, ink * 0.82), max(drawn, bladeEdge)) * life;
+    float drawn = brush.a * tail * (1.0 - head) * body * (0.72 + grain * 0.22);
+    float alpha = max(max(body * 0.88, ink * 0.82), max(drawn * 0.72, bladeEdge)) * life;
 
     vec3 inkColor = vec3(0.045, 0.015, 0.025);
     vec3 red = vec3(0.92, 0.11, 0.04);
     vec3 gold = vec3(1.0, 0.72, 0.14);
     vec3 ivory = vec3(1.0, 0.97, 0.78);
-    vec3 flame = mix(inkColor, red, smoothstep(0.20, 0.32, body));
-    flame = mix(flame, gold, body * smoothstep(0.28, 0.42, v + grain * 0.25));
-    flame = mix(flame, ivory, clamp(max(crest * 1.05, bladeEdge * 1.1), 0.0, 1.0));
-    flame = mix(flame, brush.rgb, drawn * 0.78);
+    vec3 flame = mix(inkColor, red, smoothstep(0.22, 0.36, body));
+    flame = mix(flame, gold, body * smoothstep(0.42, 0.62, v + grain * 0.22));
+    flame = mix(flame, ivory, clamp(max(crest * 0.95, bladeEdge * 1.1), 0.0, 1.0));
+    flame = mix(flame, mix(red, brush.rgb, 0.45), drawn * 0.45);
     return vec4(flame * alpha, alpha);
   }
 
@@ -42,7 +42,8 @@ export const AGNI_PAINTERLY_GLSL = /* glsl */ `
     float drift = uLife * 0.52;
     float broad = noise2(vec2(u * 7.0 - drift, v * 4.0));
     float grain = noise2(vec2(u * 24.0 - drift * 2.5, v * 9.0));
-    float wear = smoothstep(uLife * 0.85 - 0.22, uLife * 0.85 + 0.09,
+    float wearGate = smoothstep(0.34, 0.96, uLife) * 0.84;
+    float wear = smoothstep(wearGate - 0.22, wearGate + 0.09,
       0.26 + u * 0.39 + broad * 0.37);
     float life = (1.0 - smoothstep(0.55, 1.0, uLife)) * wear * taper * uOpacity;
     float edge = 0.78 + 0.095 * sin(u * 25.16 - uLife * 13.26 - v * 4.6 + broad * 1.65);

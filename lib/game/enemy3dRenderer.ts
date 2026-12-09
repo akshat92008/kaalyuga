@@ -850,10 +850,10 @@ export class Enemy3DRenderer {
     this.size = size;
     this.scene = new THREE.Scene();
 
-    // Tightened Demon Slayer camera framing so enemy faces, horns, and weapons read sharply
-    this.camera = new THREE.PerspectiveCamera(33, 1, 0.1, 100);
-    this.camera.position.set(0, 1.74, 3.68);
-    this.camera.lookAt(0, 0.76, 0);
+    // Tightened Demon Slayer camera framing so enemy faces, horns, and weapons read at full heroic stature
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+    this.camera.position.set(0, 1.62, 3.22);
+    this.camera.lookAt(0, 0.74, 0);
     this.footAnchorRatio = computeCameraFootAnchorRatio(this.camera, 0);
 
     // Unified Hades Studio Lighting Rig (shared key/fill/warm-rim across Rudra, Enemies & Bosses)

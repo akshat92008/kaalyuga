@@ -35,10 +35,10 @@ const PALETTE_COLORS: Record<
   { core: THREE.Color; mid: THREE.Color; rim: THREE.Color; rib: THREE.Color }
 > = {
   crimson_gold: {
-    core: new THREE.Color('#5a0b1e'),
-    mid: new THREE.Color('#e83b18'),
-    rim: new THREE.Color('#ffe9a6'),
-    rib: new THREE.Color('#ff8c28'),
+    core: new THREE.Color('#0f0206'),
+    mid: new THREE.Color('#4a0710'),
+    rim: new THREE.Color('#ffe082'),
+    rib: new THREE.Color('#d62828'),
   },
   violet_indigo: {
     core: new THREE.Color('#270d52'),
@@ -249,8 +249,8 @@ export class Susanoo3DRenderer {
 
     // Center Susanoo with generous breathing room so crown horns & shoulder flames never touch bounds
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
-    this.camera.position.set(0, 2.35, 6.25);
-    this.camera.lookAt(0, 1.38, 0);
+    this.camera.position.set(0, 2.28, 6.95);
+    this.camera.lookAt(0, 1.48, 0);
     this.footAnchorRatio = computeCameraFootAnchorRatio(this.camera, 0);
 
     const palette = PALETTE_COLORS.crimson_gold;
@@ -268,10 +268,10 @@ export class Susanoo3DRenderer {
     this.chakraMaterial = new THREE.MeshToonMaterial({
       color: palette.mid.clone(),
       emissive: palette.core.clone(),
-      emissiveIntensity: 0.85,
+      emissiveIntensity: 0.72,
       transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
+      opacity: 0.92,
+      depthWrite: true,
       side: THREE.FrontSide,
     });
     const cu = this.chakraUniforms;
@@ -309,17 +309,21 @@ export class Susanoo3DRenderer {
         .replace(
           '#include <dithering_fragment>',
           `float edgeDist = length(vSusanooNdc * vec2(1.0, 0.92));
-           float radialFade = 1.0 - smoothstep(0.68, 0.94, edgeDist);
+           float radialFade = 1.0 - smoothstep(0.76, 0.96, edgeDist);
            vec3 nV = normalize(vNormal + vec3(0.0, 0.0, 0.0001));
            vec3 vV = normalize(vViewPosition + vec3(0.0, 0.0, 0.0001));
            float ndv = clamp(abs(dot(nV, vV)), 0.0, 0.999);
-           float fresnel = pow(max(0.001, 1.0 - ndv), 1.9);
-           float ribWave = 0.5 + 0.5 * sin(vSusanooWorldPos.y * 15.0 - uTime * 4.0);
+           float fresnel = pow(max(0.001, 1.0 - ndv), 2.8);
+           float armorLight = clamp(dot(nV, normalize(vec3(-0.36, 0.72, 0.58))), 0.0, 1.0);
+           float celArmor = smoothstep(0.28, 0.38, armorLight);
+           float armorCrest = smoothstep(0.68, 0.84, armorLight);
            float waistMask = smoothstep(uWaistMinY, uWaistMaxY, vSusanooWorldPos.y);
-           vec3 chakraCol = mix(uCoreColor, uMidColor, clamp(0.45 + fresnel * 0.55, 0.0, 1.0));
-           chakraCol = mix(chakraCol, uRibColor, ribWave * 0.35 + uAttackFlash * 0.25);
-           chakraCol = mix(chakraCol, uRimColor, smoothstep(0.35, 0.85, fresnel));
-           float chakraAlpha = uAlpha * radialFade * mix(0.22, 1.0, waistMask) * clamp(0.28 + fresnel * 0.68, 0.0, 0.88);
+           vec3 chakraCol = mix(uCoreColor, uMidColor, clamp(0.16 + celArmor * 0.68, 0.0, 1.0));
+           chakraCol = mix(chakraCol, uRibColor, armorCrest * 0.52 + uAttackFlash * 0.24);
+           chakraCol = mix(chakraCol, uRimColor, smoothstep(0.36, 0.78, fresnel));
+           float inkContour = smoothstep(0.70, 0.88, 1.0 - ndv);
+           chakraCol = mix(chakraCol, vec3(0.02, 0.005, 0.01), inkContour * 0.94);
+           float chakraAlpha = uAlpha * radialFade * mix(0.22, 1.0, waistMask) * clamp(0.84 + fresnel * 0.14, 0.0, 0.96);
            gl_FragColor = vec4(chakraCol, chakraAlpha);`
         );
     };
@@ -341,6 +345,7 @@ export class Susanoo3DRenderer {
     });
     this.haloRing = new THREE.Mesh(ringGeo, ringMat);
     this.haloRing.position.set(0, 1.88, -0.52);
+    this.haloRing.visible = false;
     this.modelPivot.add(this.haloRing);
 
     this.loadMeshAndAnimations();
@@ -521,19 +526,15 @@ export class Susanoo3DRenderer {
     }
     this.lastTransformTimer = input.transformTimer;
 
-    const dt = Math.min(0.05, Math.max(0.008, input.dt ?? 0.016));
+    const rawDt = input.dt ?? 0.016;
+    const dt = rawDt <= 0 ? 0 : Math.min(0.05, Math.max(0.004, rawDt));
 
     // Trigger Pro Melee Axe Pack heavy bare-arm swings whenever Rudra commands an attack inside Susanoo
     const attackSerial = input.attackSerial ?? -1;
     if (input.isAttacking && (attackSerial !== this.lastAttackSerial || this.attackAnimHoldSec <= 0.05)) {
       this.lastAttackSerial = attackSerial;
       this.activeSwingIndex = ((input.comboStep ?? this.activeSwingIndex + 1) % 3);
-      const swingKey: SusanooClipKey =
-        input.isHeavyAttack || this.activeSwingIndex === 1
-          ? 'swing2'
-          : this.activeSwingIndex === 2
-            ? 'swing3'
-            : 'swing1';
+      const swingKey: SusanooClipKey = this.actions.roar ? 'roar' : 'idle';
       this.playClip(swingKey, 0.08, input.isHeavyAttack ? 1.25 : 1.4, true);
       this.attackAnimHoldSec = input.isHeavyAttack ? 0.56 : 0.42;
     } else if (this.attackAnimHoldSec > 0) {
@@ -591,9 +592,9 @@ export class Susanoo3DRenderer {
           (this.hasSkinnedBones ? 0.08 : 0.22)
         : 0;
 
-    this.modelPivot.rotation.y = yaw * 0.72 + swingTwist;
-    this.modelPivot.rotation.x = swingPitch;
-    this.modelPivot.position.y = Math.sin(t * 3.8) * 0.05;
+    this.modelPivot.rotation.y = yaw * 0.65 + swingTwist * 0.55;
+    this.modelPivot.rotation.x = swingPitch * 0.45;
+    this.modelPivot.position.y = 0.12 + Math.sin(t * 3.8) * 0.04;
 
     // Spin spectral chakra halo behind shoulders
     this.haloRing.rotation.z = t * 1.1;

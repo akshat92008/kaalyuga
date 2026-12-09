@@ -254,11 +254,11 @@ function trimRudraCombatClip(
 }
 
 const RUDRA_CLIP_WINDOWS: Partial<Record<RudraAnimState, [number, number]>> = {
-  attack1: [34, 68],
-  attack2: [48, 88],
-  attack3: [16, 48],
-  heavy: [8, 42],
-  cast: [14, 52],
+  attack1: [45, 72],
+  attack2: [66, 94],
+  attack3: [20, 44],
+  heavy: [16, 39],
+  cast: [19, 44],
   hurt: [2, 16],
   dash: [1, 34],
 };
@@ -737,7 +737,7 @@ export class Rudra3DRenderer {
 
   public updateAndRender(input: RudraRenderInput): boolean {
     if (!this.isReady) return false;
-    const stepDt = Math.max(0, Math.min(0.1, input.dt || 0.016));
+    const stepDt = Math.max(0, Math.min(0.1, input.dt ?? 0.016));
     this.elapsedSec += stepDt;
 
     const nextState = resolveRudraDesiredState(input, this.actions);

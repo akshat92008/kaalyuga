@@ -1,0 +1,52 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/MainChamber.gd" id="1_main"]
+
+[sub_resource type="Environment" id="Environment_charnel"]
+background_mode = 1
+background_color = Color(0.04, 0.03, 0.10, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.46, 0.52, 0.74, 1)
+ambient_light_energy = 0.52
+tonemap_mode = 2
+tonemap_exposure = 1.10
+glow_enabled = true
+glow_intensity = 0.68
+glow_strength = 0.88
+glow_bloom = 0.14
+glow_hdr_threshold = 1.28
+fog_enabled = false
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_charnel")
+
+[node name="KeySunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.321394, 0.383022, 0, 0.766044, 0.642788, -0.5, -0.55667, 0.663414, 0, 14, 0)
+light_color = Color(1.0, 0.945, 0.86, 1)
+light_energy = 1.24
+shadow_enabled = false
+
+[node name="CoolFillLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, 0.25, 0.433013, 0, 0.866025, -0.5, -0.5, -0.433013, -0.75, -10, 10, 6)
+light_color = Color(0.68, 0.78, 0.98, 1)
+light_energy = 0.24
+shadow_enabled = false
+
+[node name="RimBackLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -0.422618, 0.906308, 0, -0.906308, -0.422618, 0, 9, -12)
+light_color = Color(1.0, 0.93, 0.80, 1)
+light_energy = 0.48
+shadow_enabled = false
+
+[node name="CameraPivot" type="Node3D" parent="."]
+transform = Transform3D(0.707107, -0.454519, 0.541675, 0, 0.766044, 0.642788, -0.707107, -0.454519, 0.541675, 0, 0, 0)
+
+[node name="Camera3D" type="Camera3D" parent="CameraPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 22.0)
+projection = 1
+size = 15.6
+near = 0.5
+far = 80.0

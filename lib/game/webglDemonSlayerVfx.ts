@@ -127,12 +127,12 @@ const RIBBON_PALETTES: Record<DemonSlayerVfxPalette, RibbonPaletteColors> = {
     glow: new THREE.Color('#ff4818'),
   },
   bronze: {
-    core: new THREE.Color('#ffffff'),
-    mid: new THREE.Color('#38e8ff'),
-    edge: new THREE.Color('#0284c7'),
-    deep: new THREE.Color('#06284d'),
-    ink: new THREE.Color('#04101f'),
-    glow: new THREE.Color('#00d4ff'),
+    core: new THREE.Color('#fff6d6'),
+    mid: new THREE.Color('#e6a844'),
+    edge: new THREE.Color('#9c3416'),
+    deep: new THREE.Color('#380d06'),
+    ink: new THREE.Color('#120604'),
+    glow: new THREE.Color('#ffb838'),
   },
 };
 
@@ -480,7 +480,7 @@ const RIBBON_FRAGMENT_SHADER = /* glsl */ `
       float taper = smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(0.97, 1.0, u));
       // A release reveals along the mesh before dissolving; a live trail is already motion-revealed.
       float reveal = mix(1.0 - smoothstep(0.0, 0.14, u - mix(0.30, 1.12, smoothstep(0.0, 0.22, uLife))), 1.0, live);
-      float fade = 1.0 - smoothstep(mix(0.30, 0.0, live), 1.0, uLife);
+      float fade = 1.0 - smoothstep(mix(0.56, 0.0, live), 1.0, uLife);
       float alpha = art.a * taper * reveal * fade * uOpacity;
       gl_FragColor = vec4(art.rgb * alpha, alpha);
       return;
@@ -505,11 +505,11 @@ const RIBBON_FRAGMENT_SHADER = /* glsl */ `
 
     // Calligraphic head & tail silhouette envelope along ribbon arc
     float headMask = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.84, u);
-    // Tail-to-tip brush-grain erosion as uLife advances
+    // Tail-to-tip brush-grain erosion begins cleanly after peak active impact (uLife > 0.34)
     float grain = noise2(vec2(u * 14.0 - uTime * 3.2, v * 6.0));
-    float dissolveGate = uLife * 0.92;
+    float dissolveGate = smoothstep(0.32, 0.96, uLife) * 0.84;
     float erosion = smoothstep(dissolveGate - 0.16, dissolveGate + 0.12, u * 0.72 + grain * 0.34);
-    float lifeFade = (1.0 - smoothstep(0.74, 1.0, uLife)) * erosion;
+    float lifeFade = (1.0 - smoothstep(0.76, 1.0, uLife)) * erosion;
     if (lifeFade <= 0.015) discard;
 
     // Selective HDR gain strictly reserved for the narrow white-hot cutting spine
@@ -665,14 +665,18 @@ const GROUND_BOUNCE_FRAGMENT_SHADER = /* glsl */ `
       detail = ring * slashGap * 0.88;
       col = mix(uMidColor, uCoreColor * 1.15, detail * 0.7);
     } else {
-      // AGNI — Glowing ember scorch ring + radial heat cracks
-      float ring = 1.0 - smoothstep(0.04, 0.14, abs(r - (0.32 + uLife * 0.38)));
-      float heatWaves = sin(ang * 7.0 - uTime * 6.0) * 0.5 + 0.5;
-      detail = ring * (0.55 + heatWaves * 0.45);
-      col = mix(uMidColor * 1.08, uCoreColor * 1.2, detail * 0.65);
+      // AGNI — Subtle stone-floor fire bounce + hairline volcanic ember cracks (zero blurry neon ring)
+      float sector = 6.2831853 / 6.0;
+      float localA = mod(ang + sector * 0.5, sector) - sector * 0.5;
+      float jag = sin(r * 16.0 + floor((ang + 3.14159) / sector) * 3.9) * 0.035;
+      float crack = (1.0 - smoothstep(0.008, 0.026, abs(r * sin(localA) + jag))) * step(0.08, r) * (1.0 - smoothstep(0.62, 0.92, r));
+      float coreGlow = exp(-r * r * 5.6) * 0.34;
+      detail = max(crack * 0.55, coreGlow);
+      bouncePool *= 0.28;
+      col = mix(uMidColor * 0.85, uCoreColor * 1.15, detail * 0.65);
     }
 
-    float alpha = clamp((bouncePool + detail * 0.72) * env, 0.0, 0.86);
+    float alpha = clamp((bouncePool + detail * 0.58) * env, 0.0, 0.62);
     if (alpha <= 0.015) discard;
     gl_FragColor = vec4(col * alpha, alpha);
   }
@@ -1725,7 +1729,7 @@ export class WebglDemonSlayerVfxOverlay {
     this.qualityPreset = preset;
     if (this.renderer) {
       const pr = this.isSoftwareGl
-        ? 0.75
+        ? 1
         : Math.min(window.devicePixelRatio || 1, QUALITY_PIXEL_RATIO[preset]);
       this.renderer.setPixelRatio(pr);
       this.renderer.setSize(this.width, this.height, false);
@@ -1844,14 +1848,14 @@ export class WebglDemonSlayerVfxOverlay {
       mat.uniforms.uOpacity.value = op;
       mat.uniforms.uHdrBoost.value = hdr;
       mat.uniforms.uAtlasTex.value = tex;
-      mat.uniforms.uUseAtlas.value = tex ? 1.0 : 0.0;
+      mat.uniforms.uUseAtlas.value = !opts.agniBladeWake ? 0.0 : tex ? 1.0 : 0.0;
       mat.uniforms.uUvRepeat.value = uvRepeat;
       mat.uniforms.uScrollSpeed.value = scrollSpeed;
       mat.uniforms.uLife.value = 0;
     };
 
     for (const mat of [slot.backMat, slot.frontMat]) {
-      mat.uniforms.uOpenStrike.value = 1;
+      mat.uniforms.uOpenStrike.value = opts.agniBladeWake ? 1 : 0;
       mat.uniforms.uLiveBladeTrail.value = 1;
       mat.uniforms.uAgniBladeWake.value = opts.agniBladeWake ? 1 : 0;
       mat.uniforms.uDivineInkAtlas.value = this.divineInkAtlas;
@@ -1869,7 +1873,9 @@ export class WebglDemonSlayerVfxOverlay {
     slot.active = true;
     slot.ending = false;
     slot.palette = opts.palette;
-    slot.widthBoostPx = opts.widthBoostPx ?? 58;
+    slot.widthBoostPx = opts.agniBladeWake
+      ? Math.min(opts.widthBoostPx ?? 24, 24)
+      : (opts.widthBoostPx ?? 58);
     slot.fadeElapsed = 0;
     slot.tipTravelSinceEmission = 0;
     slot.fadeDuration = opts.fadeDuration ?? 0.24;
@@ -1945,7 +1951,7 @@ export class WebglDemonSlayerVfxOverlay {
       {
         subdivisions: 4,
         widthBoostPx: slot.widthBoostPx,
-        plumeRisePx: slot.backMat.uniforms.uAgniBladeWake.value ? 64 : 0,
+        plumeRisePx: slot.backMat.uniforms.uAgniBladeWake.value ? 16 : 0,
         rootInsetPx: 8,
         depthFilter: 'back',
         maxSpineSamples: slot.maxSpine,
@@ -1965,7 +1971,7 @@ export class WebglDemonSlayerVfxOverlay {
       {
         subdivisions: 4,
         widthBoostPx: slot.widthBoostPx,
-        plumeRisePx: slot.frontMat.uniforms.uAgniBladeWake.value ? 64 : 0,
+        plumeRisePx: slot.frontMat.uniforms.uAgniBladeWake.value ? 16 : 0,
         rootInsetPx: 8,
         depthFilter: 'front',
         maxSpineSamples: slot.maxSpine,
@@ -2457,6 +2463,15 @@ export class WebglDemonSlayerVfxOverlay {
       maxLife: opts.duration ?? 0.74,
     });
 
+    const dragonTipX = opts.x + Math.cos(opts.angle) * reach * 0.82;
+    const dragonTipY = opts.y + Math.sin(opts.angle) * reach * 0.62;
+    this.spawnElementalParticles({
+      x: dragonTipX, y: dragonTipY, angle: opts.angle, spread: 1.45,
+      count: 22, speed: 245, kind: 'water_droplet', palette: 'water',
+    });
+    this.spawnGroundLightBounce({
+      x: dragonTipX, y: dragonTipY + 18, radius: reach * 0.78, palette: 'water', duration: 0.56, intensity: 0.72,
+    });
   }
 
   private emitElementalWake(
@@ -3224,29 +3239,29 @@ export class WebglDemonSlayerVfxOverlay {
     const atlasTex = pickAtlasTextureForPalette(this.atlas, palette);
     const radius = opts.radius ?? 145;
 
-    // Always pair with elemental ground light bounce so the arena floor lights up!
+    // Subtle elemental floor light bounce so parry/shockwave feels grounded without neon donut blowout
     this.spawnGroundLightBounce({
       x: opts.x,
       y: opts.y,
-      radius: radius * 1.18,
+      radius: radius * 1.08,
       palette,
-      duration: (opts.duration ?? 0.38) * 1.15,
-      intensity: 0.85,
+      duration: (opts.duration ?? 0.38) * 1.05,
+      intensity: 0.38,
     });
 
-    const inkGeo = buildCurvedRibbonGeometry(radius, 36, Math.PI * 1.96, 1, 30);
-    const coreGeo = buildCurvedRibbonGeometry(radius, 28, Math.PI * 1.96, 1, 30);
-    const inkMat = createRibbonMaterial(pal, mode, 0.82, true, THREE.NormalBlending, 0.25, null);
+    const inkGeo = buildCurvedRibbonGeometry(radius, 10, Math.PI * 1.96, 1, 30);
+    const coreGeo = buildCurvedRibbonGeometry(radius, 6, Math.PI * 1.96, 1, 30);
+    const inkMat = createRibbonMaterial(pal, mode, 0.48, true, THREE.NormalBlending, 0.16, null);
     inkMat.uniforms.uCoreColor.value.copy(pal.ink);
     inkMat.uniforms.uMidColor.value.copy(pal.ink);
     inkMat.uniforms.uEdgeColor.value.copy(pal.ink);
     const coreMat = createRibbonMaterial(
       pal,
       mode,
-      0.96,
+      0.54,
       true,
       THREE.NormalBlending,
-      1.32,
+      1.08,
       atlasTex,
       2.0,
       1.6
