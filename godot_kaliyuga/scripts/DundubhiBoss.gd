@@ -41,6 +41,8 @@ var cel_shader: Shader = preload("res://shaders/demon_slayer_cel.gdshader")
 var outline_shader: Shader = preload("res://shaders/sumi_ink_outline.gdshader")
 var _cel_mats: Array[ShaderMaterial] = []
 var _hit_flash_timer: float = 0.0
+var _taal_beats_left: int = 0
+var _taal_beat_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -101,7 +103,7 @@ func _setup_visuals() -> void:
 	var scene := AssetCache.get_scene(path)
 	if scene:
 		var inst := scene.instantiate() as Node3D
-		var target_scale := 1.55 if boss_id == "dundubhi" else 1.75
+		var target_scale := 1.48 if boss_id == "dundubhi" else 1.45
 		inst.scale = Vector3.ONE * target_scale
 		visual_root.add_child(inst)
 		_apply_cel(inst)
@@ -205,6 +207,14 @@ func _hide_telegraphs() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not is_inside_tree():
+		return
+	if _taal_beats_left > 0:
+		_taal_beat_timer -= delta
+		if _taal_beat_timer <= 0.0:
+			_taal_beats_left -= 1
+			_taal_beat_timer = 0.42
+			_fire_taal_shockwave_beat()
 	if _hit_flash_timer > 0.0:
 		_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 		var f_val := clampf(_hit_flash_timer / 0.09, 0.0, 1.0)
@@ -293,7 +303,7 @@ func _pick_next_move(dist: float, dir: Vector3) -> void:
 	var mat := telegraph_mesh.material_override as StandardMaterial3D
 
 	if boss_id == "dundubhi":
-		if dist > 4.6 or randf() < 0.48:
+		if dist > 4.6 or randf() < 0.42:
 			current_move = "charge"
 			charge_dir = dir
 			state_timer = 0.85
@@ -306,9 +316,19 @@ func _pick_next_move(dist: float, dir: Vector3) -> void:
 				telegraph_mesh.visible = true
 			_play("roar", 1.1)
 			emit_signal("boss_callout", "DUNDUBHI LOWERS HORNS — BAIT INTO A PILLAR!", Color("#ff6b78"))
-		elif phase == 2 and randf() < 0.45:
+		elif phase >= 2 and randf() < 0.45:
+			current_move = "taal_wave"
+			state_timer = 0.72
+			mat.albedo_color = Color("#ffd86b")
+			if _telegraph_slam_sp:
+				_telegraph_slam_sp.visible = true
+			else:
+				telegraph_mesh.visible = true
+			_play("slam", 0.92)
+			emit_signal("boss_callout", "TAAL OF CALAMITY — PARRY THE 4 DRUM BEATS!", Color("#f4a936"))
+		elif phase >= 2 and randf() < 0.40:
 			current_move = "slam"
-			state_timer = 0.82
+			state_timer = 0.80
 			mat.albedo_color = Color("#ff3b4e")
 			if _telegraph_slam_sp:
 				_telegraph_slam_sp.visible = true
@@ -317,10 +337,10 @@ func _pick_next_move(dist: float, dir: Vector3) -> void:
 			_play("slam", 0.9)
 		else:
 			current_move = "swipe"
-			state_timer = 0.68
+			state_timer = 0.66 if phase < 3 else 0.56
 			mat.albedo_color = Color("#ffd86b")
 			telegraph_mesh.visible = true
-			_play("swipe", 0.9)
+			_play("swipe", 0.95 if phase < 3 else 1.15)
 	else:
 		# Vrikodara
 		if phase == 2 and randf() < 0.45:
@@ -359,7 +379,12 @@ func _unleash_move(dist_to_player: float) -> void:
 			_play_boss_voice("charge")
 		return
 
-	if current_move == "slam":
+	if current_move == "taal_wave":
+		_taal_beats_left = 4
+		_taal_beat_timer = 0.05
+		_enter_recover(1.85)
+		return
+	elif current_move == "slam":
 		VfxBurstFactory.spawn_ring_burst(get_parent(), global_position, Color("#ff3b36"), 5.4, 0.36)
 		VfxBurstFactory.spawn_ground_elemental_scar(get_parent(), global_position, "agni")
 		if sfx_drum:
@@ -407,13 +432,30 @@ func is_in_dangerous_strike() -> bool:
 
 
 func on_parried(is_perfect: bool) -> void:
-	if bstate == BossState.WINDUP or current_move == "swipe":
+	if bstate == BossState.WINDUP or current_move in ["swipe", "taal_wave"]:
 		_hide_telegraphs()
+		if current_move == "taal_wave" and is_perfect:
+			# Acoustic Posture reflection on Dundubhi's Taal shockwave
+			posture = maxf(0.0, posture - max_posture * 0.22)
+			emit_signal("boss_stats_changed", display_name, hp, max_hp, posture, max_posture)
+			VfxBurstFactory.spawn_element_sparks(get_parent(), global_position + Vector3(0, 1.4, 0), Color("#ffd86b"), 14)
+			return
 		posture = maxf(0.0, posture - (max_posture * 0.25 if is_perfect else 25.0))
 		bstate = BossState.STAGGERED
 		state_timer = 1.65 if is_perfect else 0.8
 		_play("stagger", 0.9)
 		emit_signal("boss_stats_changed", display_name, hp, max_hp, posture, max_posture)
+
+
+func _fire_taal_shockwave_beat() -> void:
+	if not is_inside_tree() or is_dead or get_parent() == null:
+		return
+	if sfx_drum:
+		sfx_drum.pitch_scale = randf_range(0.95, 1.12)
+		sfx_drum.play()
+	VfxBurstFactory.spawn_ring_burst(get_parent(), global_position, Color("#f4a936"), 6.4, 0.32)
+	if player_ref and is_instance_valid(player_ref) and player_ref.global_position.distance_to(global_position) <= 6.2 and player_ref.has_method("receive_enemy_attack"):
+		player_ref.receive_enemy_attack(self, 15.0, "parryable")
 
 
 func apply_restraint_stun(duration: float) -> void:
@@ -436,7 +478,7 @@ func receive_player_hit(dmg: float, posture_dmg: float, _knockback: Vector3, _el
 	posture = maxf(0.0, posture - posture_dmg)
 	GameState.emit_damage_number(global_position + Vector3(0, 2.5, 0), str(int(round(final_dmg))) + (" CRIT!" if is_crit else ""), Color("#ffd86b") if is_crit else Color("#fff4dc"), is_crit)
 
-	if phase == 1 and hp <= max_hp * 0.58 and hp > 0.0:
+	if phase == 1 and hp <= max_hp * 0.65 and hp > 0.0:
 		phase = 2
 		_play("roar", 1.1)
 		if sfx_roar:
@@ -447,7 +489,20 @@ func receive_player_hit(dmg: float, posture_dmg: float, _knockback: Vector3, _el
 			_play_boss_voice("phase2")
 		VfxBurstFactory.spawn_ring_burst(get_parent(), global_position, Color("#ff6b42"), 5.5, 0.38)
 		emit_signal("boss_phase_changed", boss_id, phase)
-		emit_signal("boss_callout", display_name + " · BLOOD ECLIPSE PHASE II!", Color("#ff985c"))
+		emit_signal("boss_callout", display_name + (" · TAAL OF CALAMITY (PHASE II)!" if boss_id == "dundubhi" else " · BLOOD ECLIPSE PHASE II!"), Color("#ff985c"))
+	elif phase == 2 and boss_id == "dundubhi" and hp <= max_hp * 0.25 and hp > 0.0:
+		phase = 3
+		action_cooldown = 0.45
+		_play("roar", 1.25)
+		if sfx_roar:
+			sfx_roar.play()
+		for cm in _cel_mats:
+			if is_instance_valid(cm):
+				cm.set_shader_parameter("rim_color", Color("#ff4c2e"))
+				cm.set_shader_parameter("under_glow_color", Color("#c084fc"))
+		VfxBurstFactory.spawn_element_sparks(get_parent(), global_position + Vector3(0, 1.5, 0), Color("#ff4c2e"), 24)
+		emit_signal("boss_phase_changed", boss_id, phase)
+		emit_signal("boss_callout", "DUNDUBHI · THE CRACKED DRUM (PHASE III)!", Color("#ff4c6a"))
 
 	if posture <= 0.0 and hp > 0.0:
 		posture = max_posture
@@ -496,10 +551,11 @@ func _apply_cel(node: Node) -> void:
 			var orig := mi.get_active_material(i)
 			var cel := ShaderMaterial.new()
 			cel.shader = cel_shader
+			cel.set_shader_parameter("tint_color", Color(1.0, 0.98, 0.95))
 			cel.set_shader_parameter("anti_chalk", 1.0)
-			cel.set_shader_parameter("saturation_boost", 1.32)
-			cel.set_shader_parameter("brightness_lift", 1.22)
-			cel.set_shader_parameter("self_lit_strength", 0.26)
+			cel.set_shader_parameter("saturation_boost", 1.24)
+			cel.set_shader_parameter("brightness_lift", 1.15)
+			cel.set_shader_parameter("self_lit_strength", 0.22)
 			cel.set_shader_parameter("shadow_tint", Color("#160d24"))
 			cel.set_shader_parameter("rim_color", Color(1.0, 0.49, 0.20, 1.0))
 			cel.set_shader_parameter("rim_power", 3.1)

@@ -8,6 +8,7 @@ class_name RudraPlayer
 ## - 3-hit Parashu Light Combo + 3 Vritti Forms (Smash / Pillar / Thrust) + Astras & Upasamhara
 
 signal hit_stop_requested(duration_sec: float, trauma: float)
+signal directional_camera_impulse(dir: Vector3, strength: float, zoom_punch: float)
 signal interact_requested(player_pos: Vector3)
 signal combat_callout(text: String, color: Color)
 signal player_damaged(amount: float)
@@ -75,6 +76,9 @@ var _attack_range: float = 3.1
 var _attack_arc_dot: float = 0.1
 var _dash_dir: Vector3 = Vector3.ZERO
 var _dash_cooldown: float = 0.0
+var _is_sprinting: bool = false
+var _parry_spam_count: int = 0
+var _parry_reset_timer: float = 0.0
 var _afterimage_step: float = 0.0
 var _mouse_aim_fresh: bool = false
 
@@ -197,9 +201,9 @@ func _swap_active_weapon_mesh() -> void:
 		parashu_node = null
 
 	var cfg := {
-		"parashu": {"path": "res://assets/models/parashu_weapon.glb", "scale": Vector3.ONE * 1.18, "root": 0.72, "tip": 1.48, "rim": Color("#ff9838"), "glow": Color("#ff4c12")},
-		"khadga": {"path": "res://assets/models/khadga_weapon.glb", "scale": Vector3.ONE * 1.56, "root": 0.25, "tip": 1.32, "rim": Color("#5ce6ff"), "glow": Color("#1aa6ff")},
-		"vajra_shula": {"path": "res://assets/models/vajra_shula_weapon.glb", "scale": Vector3.ONE * 1.72, "root": 0.45, "tip": 1.58, "rim": Color("#e4b4ff"), "glow": Color("#a855f7")},
+		"parashu": {"path": "res://assets/models/parashu_weapon.glb", "scale": Vector3.ONE * 0.92, "root": 0.55, "tip": 1.42, "rim": Color("#ff9838"), "glow": Color("#ff4c12")},
+		"khadga": {"path": "res://assets/models/khadga_weapon.glb", "scale": Vector3.ONE * 1.12, "root": -0.30, "tip": 0.59, "rim": Color("#5ce6ff"), "glow": Color("#1aa6ff")},
+		"vajra_shula": {"path": "res://assets/models/vajra_shula_weapon.glb", "scale": Vector3.ONE * 1.32, "root": -0.05, "tip": 0.60, "rim": Color("#e4b4ff"), "glow": Color("#a855f7")},
 	}
 	var spec: Dictionary = cfg.get(wid, cfg["parashu"])
 	var w_scene := AssetCache.get_scene(str(spec["path"]))
@@ -212,31 +216,40 @@ func _swap_active_weapon_mesh() -> void:
 		_loaded_weapon_id = wid
 		parashu_node.set_meta("weapon_scale", spec["scale"])
 
-		var aura := CPUParticles3D.new()
+		var aura := GPUParticles3D.new()
 		var pm := SphereMesh.new()
 		pm.radius = 0.045 if wid != "vajra_shula" else 0.055
 		pm.height = 0.09 if wid != "vajra_shula" else 0.16
 		var pmat := StandardMaterial3D.new()
 		pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		pmat.albedo_color = spec["rim"]
-		aura.mesh = pm
+		aura.draw_pass_1 = pm
 		aura.material_override = pmat
-		aura.position = Vector3(0.0, float(spec["tip"]) * 0.85, 0.0)
+		var proc := ParticleProcessMaterial.new()
+		proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		proc.emission_sphere_radius = 0.22
+		proc.gravity = Vector3(0.0, 2.2 if wid == "parashu" else 0.8, 0.0)
+		proc.initial_velocity_min = 0.4
+		proc.initial_velocity_max = 1.4
+		proc.color = spec["rim"]
+		aura.process_material = proc
 		aura.amount = 10
 		aura.lifetime = 0.45
-		aura.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		aura.emission_sphere_radius = 0.22
-		aura.gravity = Vector3(0.0, 2.2 if wid == "parashu" else 0.8, 0.0)
-		aura.initial_velocity_min = 0.4
-		aura.initial_velocity_max = 1.4
-		parashu_node.add_child(aura)
 
-		var b_root := Node3D.new()
-		b_root.position = Vector3(0, float(spec["root"]), 0)
-		parashu_node.add_child(b_root)
-		var b_tip := Node3D.new()
-		b_tip.position = Vector3(0, float(spec["tip"]), 0)
-		parashu_node.add_child(b_tip)
+		var b_root := parashu_node.find_child("Socket_BladeRoot", true, false) as Node3D
+		var b_tip := parashu_node.find_child("Socket_BladeTip", true, false) as Node3D
+		if b_root == null:
+			b_root = Node3D.new()
+			b_root.name = "Socket_BladeRoot"
+			b_root.position = Vector3(0, float(spec["root"]), 0)
+			parashu_node.add_child(b_root)
+		if b_tip == null:
+			b_tip = Node3D.new()
+			b_tip.name = "Socket_BladeTip"
+			b_tip.position = Vector3(0, float(spec["tip"]), 0)
+			parashu_node.add_child(b_tip)
+		aura.position = b_tip.position * 0.85
+		parashu_node.add_child(aura)
 		if weapon_ribbon:
 			weapon_ribbon.bind_blade_sockets(b_root, b_tip)
 
@@ -283,16 +296,16 @@ func _apply_susanoo_shader(node: Node) -> void:
 			var orig_mat := mi.get_active_material(surf_idx)
 			var cel_mat := ShaderMaterial.new()
 			cel_mat.shader = cel_shader
-			cel_mat.set_shader_parameter("tint_color", Color(1.45, 0.36, 0.48))
-			cel_mat.set_shader_parameter("rim_color", Color(1.0, 0.72, 0.38))
-			cel_mat.set_shader_parameter("rim_strength", 1.1)
-			cel_mat.set_shader_parameter("under_glow_color", Color(1.0, 0.18, 0.32))
-			cel_mat.set_shader_parameter("under_glow_strength", 0.55)
+			cel_mat.set_shader_parameter("tint_color", Color(1.04, 0.44, 0.48))
+			cel_mat.set_shader_parameter("rim_color", Color(1.0, 0.80, 0.42))
+			cel_mat.set_shader_parameter("rim_strength", 1.25)
+			cel_mat.set_shader_parameter("under_glow_color", Color(1.0, 0.24, 0.34))
+			cel_mat.set_shader_parameter("under_glow_strength", 0.58)
 			if orig_mat is StandardMaterial3D and orig_mat.albedo_texture:
 				cel_mat.set_shader_parameter("albedo_tex", orig_mat.albedo_texture)
 			var out_mat := ShaderMaterial.new()
 			out_mat.shader = outline_shader
-			out_mat.set_shader_parameter("outline_width_px", 2.1)
+			out_mat.set_shader_parameter("outline_width_px", 2.25)
 			cel_mat.next_pass = out_mat
 			mi.set_surface_override_material(surf_idx, cel_mat)
 	for c in node.get_children():
@@ -321,6 +334,10 @@ func _physics_process(delta: float) -> void:
 		auto_parry_timer = maxf(0.0, auto_parry_timer - delta)
 	if _dash_cooldown > 0.0:
 		_dash_cooldown = maxf(0.0, _dash_cooldown - delta)
+	if _parry_reset_timer > 0.0:
+		_parry_reset_timer = maxf(0.0, _parry_reset_timer - delta)
+		if _parry_reset_timer == 0.0:
+			_parry_spam_count = 0
 	if combo_reset_timer > 0.0:
 		combo_reset_timer -= delta
 		if combo_reset_timer <= 0.0:
@@ -363,6 +380,9 @@ func _physics_process(delta: float) -> void:
 		parashu_node.global_position = hand_attach.global_position
 		var b := hb * Basis.from_euler(Vector3(deg_to_rad(85.0), 0.0, deg_to_rad(15.0)))
 		parashu_node.global_basis = b.scaled(w_scale)
+
+	if weapon_ribbon:
+		weapon_ribbon.sample_sockets_tick(delta)
 
 	if _attack_window_active:
 		_swing_elapsed += delta
@@ -412,11 +432,12 @@ func _poll_inputs(delta: float) -> void:
 	# Consume buffer cleanly: Hades-grade cancel windows (zero dropped chains, instant defensive cancels)
 	if buffered_action != "":
 		var can_cancel := state in [ActionState.IDLE, ActionState.MOVE]
-		var in_recovery := state in [ActionState.ATTACK, ActionState.HEAVY] and _swing_elapsed >= _active_end
+		var in_recovery := state in [ActionState.ATTACK, ActionState.HEAVY] and _swing_elapsed >= maxf(0.04, _active_end - 0.035)
 		var in_hit_cancel := state in [ActionState.ATTACK, ActionState.HEAVY] and _swing_confirmed_hit and _swing_elapsed >= _active_start
-		var can_defensive_cancel := (buffered_action in ["dash", "parry"]) and (in_hit_cancel or in_recovery or (state in [ActionState.ATTACK, ActionState.HEAVY] and _swing_elapsed >= _active_start))
-		var can_chain_cancel := (buffered_action in ["light", "heavy"]) and (in_recovery or (in_hit_cancel and _swing_elapsed >= _active_start + 0.04))
-		var can_parry_cancel := state == ActionState.PARRY and (buffered_action == "dash" or (state_timer <= 0.14 and buffered_action in ["light", "heavy"]))
+		# Hades instant dash/parry cancel out of attacks (>= 25 ms) + snappy parry exit
+		var can_defensive_cancel := (buffered_action in ["dash", "parry"]) and (state in [ActionState.ATTACK, ActionState.HEAVY] and _swing_elapsed >= 0.025)
+		var can_chain_cancel := (buffered_action in ["light", "heavy"]) and (in_recovery or (in_hit_cancel and _swing_elapsed >= _active_start + 0.02))
+		var can_parry_cancel := state == ActionState.PARRY and (buffered_action == "dash" or (state_timer <= 0.19 and buffered_action in ["light", "heavy"]))
 		if buffered_action == "dash" and _dash_cooldown > 0.0:
 			pass
 		elif can_cancel or can_defensive_cancel or can_chain_cancel or can_parry_cancel:
@@ -560,7 +581,11 @@ func _start_dash() -> void:
 func _start_parry() -> void:
 	state = ActionState.PARRY
 	state_timer = float(CombatConstants.PARRY_GUARD_FRAMES) / 60.0
-	perfect_parry_window = float(CombatConstants.PERFECT_PARRY_FRAMES) / 60.0 # 150ms
+	var parry_frames := clampi(CombatConstants.PERFECT_PARRY_FRAMES - _parry_spam_count * 2, CombatConstants.PARRY_MIN_FRAMES, CombatConstants.PERFECT_PARRY_FRAMES)
+	perfect_parry_window = float(parry_frames) / 60.0
+	_parry_spam_count = mini(4, _parry_spam_count + 1)
+	_parry_reset_timer = 0.85
+	_is_sprinting = false
 	restraint_hold_timer = 0.0
 	_aim_toward_cursor_or_input()
 	velocity.x = 0.0
@@ -569,15 +594,22 @@ func _start_parry() -> void:
 
 
 func _start_light_combo() -> void:
+	# Hades skill-ceiling rule: Dash-Attacking immediately cancels remaining dash i-frames
+	iframe_timer = 0.0
+	_is_sprinting = false
 	_aim_toward_cursor_or_input()
 	state = ActionState.ATTACK
 	combo_step = (combo_step % 3) + 1
 	combo_reset_timer = 0.95
 	var spd: float = float(GameState.modifiers.get("attack_speed_mult", 1.0))
-	state_timer = (0.28 if combo_step < 3 else 0.36) / spd
+	var wid := GameState.active_weapon
+	var start_f := 4.0 if wid == "khadga" else (6.0 if wid == "vajra_shula" else (9.0 if combo_step < 3 else 11.0))
+	var active_f := 3.0 if wid == "khadga" else (4.0 if wid == "vajra_shula" else 5.0)
+	var total_f := (14.0 if combo_step < 3 else 20.0) if wid == "khadga" else ((18.0 if combo_step < 3 else 22.0) if wid == "vajra_shula" else (24.0 if combo_step < 3 else 28.0))
+	state_timer = (total_f / 60.0) / spd
 	_swing_elapsed = 0.0
-	_active_start = (0.045 if combo_step < 3 else 0.075) / spd
-	_active_end = (0.15 if combo_step < 3 else 0.21) / spd
+	_active_start = (start_f / 60.0) / spd
+	_active_end = ((start_f + active_f) / 60.0) / spd
 	_swing_confirmed_hit = false
 	_hit_enemies_this_swing.clear()
 	_attack_window_active = true
@@ -590,7 +622,6 @@ func _start_light_combo() -> void:
 	_attack_arc_dot = 0.05 - arc_bonus
 
 	if GameState.susanoo_active_timer > 0.0:
-		VfxBurstFactory.spawn_flipbook_burst(get_parent(), global_position + facing_dir * 2.1 + Vector3(0, 1.05, 0), "res://assets/vfx/clean_blood_slash_8x1.png", 8, 1, 4.4, Color("#ff3658"), 0.22, true)
 		if susanoo_anim and susanoo_anim.has_animation("attack"):
 			susanoo_anim.play("attack", 0.05, 1.35)
 	if combo_step == 3 and bool(GameState.modifiers.get("pull_vortex", false)):
@@ -607,16 +638,18 @@ func _start_light_combo() -> void:
 	var slash_col := Color("#c084fc") if GameState.active_weapon == "vajra_shula" else (Color("#38bdf8") if GameState.active_weapon == "khadga" else _element_color(GameState.active_element))
 	emit_signal("slash_fx_triggered", global_position + facing_dir * 1.8, slash_col, 1.30 if combo_step == 3 else 0.90, false)
 	if GameState.active_weapon == "vajra_shula":
-		VfxBurstFactory.spawn_element_sparks(get_parent(), global_position + facing_dir * 2.2 + Vector3(0, 1.0, 0), Color("#e4b4ff"), 14)
+		VfxBurstFactory.spawn_element_sparks(get_parent(), global_position + facing_dir * 2.2 + Vector3(0, 1.0, 0), Color("#e4b4ff"), 12)
 	elif GameState.active_weapon == "khadga" and combo_step == 3:
-		VfxBurstFactory.spawn_ring_burst(get_parent(), global_position + facing_dir * 1.4, Color("#38bdf8"), 3.4, 0.24)
+		VfxBurstFactory.spawn_element_sparks(get_parent(), global_position + facing_dir * 1.8 + Vector3(0, 1.0, 0), Color("#38bdf8"), 12)
 	elif combo_step == 3:
-		VfxBurstFactory.spawn_flipbook_burst(get_parent(), global_position + facing_dir * 2.0 + Vector3(0, 1.0, 0), "res://assets/vfx/clean_parashu_slashes_3x3.png", 3, 3, 4.0, _element_color(GameState.active_element), 0.22, true)
+		VfxBurstFactory.spawn_element_sparks(get_parent(), global_position + facing_dir * 2.0 + Vector3(0, 1.0, 0), _element_color(GameState.active_element), 14)
 	if sfx_swing:
 		sfx_swing.play()
 
 
 func _start_vritti_heavy() -> void:
+	iframe_timer = 0.0
+	_is_sprinting = false
 	_aim_toward_cursor_or_input()
 	state = ActionState.HEAVY
 	_swing_elapsed = 0.0
@@ -772,9 +805,11 @@ func _update_state(delta: float) -> void:
 			VfxBurstFactory.spawn_dash_afterimage(get_parent(), global_position, visual_root.rotation.y, Color("#4be8ff"))
 		state_timer -= delta
 		if state_timer <= 0.0:
+			_is_sprinting = Input.is_action_pressed("dash")
 			state = ActionState.IDLE
-			velocity.x = 0.0
-			velocity.z = 0.0
+			if not _is_sprinting:
+				velocity.x = 0.0
+				velocity.z = 0.0
 		return
 
 	if state == ActionState.PARRY:
@@ -793,19 +828,23 @@ func _update_state(delta: float) -> void:
 			state = ActionState.IDLE
 		return
 
-	# IDLE / MOVE (60 Hz crisp acceleration)
+	# IDLE / MOVE (60 Hz crisp acceleration + Dash-to-Sprint flow)
 	var mv := _get_move_vector()
 	if mv.length_squared() > 0.01:
 		state = ActionState.MOVE
 		facing_dir = mv
 		_snap_visual_yaw()
-		var target_vx := mv.x * CombatConstants.MOVE_SPEED
-		var target_vz := mv.z * CombatConstants.MOVE_SPEED
-		var accel := CombatConstants.MOVE_SPEED / (float(CombatConstants.ACCEL_FRAMES) / 60.0)
+		if not Input.is_action_pressed("dash"):
+			_is_sprinting = false
+		var cur_max_spd := CombatConstants.SPRINT_SPEED if _is_sprinting else CombatConstants.MOVE_SPEED
+		var target_vx := mv.x * cur_max_spd
+		var target_vz := mv.z * cur_max_spd
+		var accel := cur_max_spd / (float(CombatConstants.ACCEL_FRAMES) / 60.0)
 		velocity.x = move_toward(velocity.x, target_vx, accel * delta)
 		velocity.z = move_toward(velocity.z, target_vz, accel * delta)
-		_play_anim("run", 1.2)
+		_play_anim("run", 1.42 if _is_sprinting else 1.2)
 	else:
+		_is_sprinting = false
 		state = ActionState.IDLE
 		velocity.x = move_toward(velocity.x, 0.0, 60.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 60.0 * delta)
@@ -854,7 +893,11 @@ func _evaluate_melee_hits() -> void:
 		if state == ActionState.HEAVY or combo_step == 3:
 			VfxBurstFactory.spawn_ground_elemental_scar(get_parent(), enemy.global_position, GameState.active_element)
 		emit_signal("slash_fx_triggered", enemy.global_position, ecol, 1.5 if is_crit else 1.0, is_crit or state == ActionState.HEAVY)
-		emit_signal("hit_stop_requested", 0.036 if state == ActionState.ATTACK else 0.062, 0.22 if state == ActionState.ATTACK else 0.48)
+		var hs_frames := 9.0 if state == ActionState.HEAVY else (3.0 if GameState.active_weapon == "khadga" else (4.0 if GameState.active_weapon == "vajra_shula" else (6.0 if combo_step < 3 else 8.0)))
+		var hs_sec := hs_frames / 60.0
+		var zoom_p := 0.03 if (state == ActionState.HEAVY or is_crit or combo_step == 3) else 0.012
+		emit_signal("directional_camera_impulse", dir_e, 0.24 if state == ActionState.HEAVY else 0.14, zoom_p)
+		emit_signal("hit_stop_requested", hs_sec, 0.22 if state == ActionState.ATTACK else 0.48)
 
 
 func _damage_radius(center: Vector3, radius: float, dmg: float, posture_dmg: float, element_id: String) -> void:
@@ -878,6 +921,7 @@ func receive_enemy_attack(attacker: Node, raw_damage: float, attack_type: String
 	if can_parry:
 		var is_perfect := (perfect_parry_window > 0.0) or (auto_parry_timer > 0.0)
 		if is_perfect:
+			_parry_spam_count = 0
 			GameState.prana = minf(GameState.max_prana, GameState.prana + 18.0)
 			GameState.shift_karma(-6, false)
 			VfxBurstFactory.spawn_ring_burst(get_parent(), global_position, Color("#ffd86b"), 3.0, 0.26)
@@ -885,7 +929,8 @@ func receive_enemy_attack(attacker: Node, raw_damage: float, attack_type: String
 				sfx_parry.play()
 			_play_rudra_voice("parry")
 			emit_signal("combat_callout", "PERFECT PARRY!", Color("#ffd86b"))
-			emit_signal("hit_stop_requested", 0.065, 0.45)
+			emit_signal("directional_camera_impulse", -facing_dir, 0.28, 0.035)
+			emit_signal("hit_stop_requested", 8.0 / 60.0, 0.45)
 			if is_instance_valid(attacker) and attacker.has_method("on_parried"):
 				attacker.on_parried(true)
 			if bool(GameState.modifiers.get("parry_shockwave", false)):
@@ -990,10 +1035,10 @@ func _apply_cel_recursive(node: Node) -> void:
 			var orig_mat := mi.get_active_material(surf_idx)
 			var cel_mat := ShaderMaterial.new()
 			cel_mat.shader = cel_shader
-			cel_mat.set_shader_parameter("tint_color", Color("#fff3e4"))
-			cel_mat.set_shader_parameter("brightness_lift", 1.24)
-			cel_mat.set_shader_parameter("saturation_boost", 1.24)
-			cel_mat.set_shader_parameter("self_lit_strength", 0.28)
+			cel_mat.set_shader_parameter("tint_color", Color(1.0, 0.98, 0.95))
+			cel_mat.set_shader_parameter("brightness_lift", 1.16)
+			cel_mat.set_shader_parameter("saturation_boost", 1.22)
+			cel_mat.set_shader_parameter("self_lit_strength", 0.24)
 			cel_mat.set_shader_parameter("shadow_tint", Color("#160d24"))
 			cel_mat.set_shader_parameter("shadow_tint_strength", 0.54)
 			cel_mat.set_shader_parameter("rim_color", Color("#ffe8c2"))

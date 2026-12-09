@@ -5,7 +5,15 @@ Phase 1 Blender (5.3+) -> Godot 4.7 Clean Rig & Animation Exporter
 """
 
 import os
+import sys
 import bpy
+
+sys.path.insert(0, os.path.dirname(__file__))
+from anime_mesh_polish import (
+    polish_material_textures_to_anime_flats,
+    apply_anime_smooth_transferred_normals,
+    bake_vertex_outline_weights,
+)
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 OUT_DIR = os.path.join(ROOT, "godot_kaliyuga", "assets", "models")
@@ -132,8 +140,12 @@ def export_rudra():
             push_action_nla(arm, src_act, clip_name, 1.0)
             packed += 1
 
+    polish_material_textures_to_anime_flats(mesh, is_character=True)
+    apply_anime_smooth_transferred_normals(mesh, smooth_iterations=12, smooth_factor=0.65, mix_factor=0.82)
+    bake_vertex_outline_weights(mesh, is_weapon=False)
+
     out = os.path.join(OUT_DIR, "rudra_hero.glb")
-    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animations=True, export_nla_strips=True, export_skins=True)
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_normals=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_animations=True, export_nla_strips=True, export_skins=True)
     print(f"[OK] rudra_hero: {b} -> {a} tris | {packed} NLA clips")
 
 
@@ -177,8 +189,12 @@ def export_biped_with_merged_clips(name: str, fbx_rel: str, albedo_rel: str, tar
             push_action_nla(arm, src_act, clip_name, 1.0)
             packed += 1
 
+    polish_material_textures_to_anime_flats(mesh, is_character=True)
+    apply_anime_smooth_transferred_normals(mesh, smooth_iterations=12, smooth_factor=0.65, mix_factor=0.82)
+    bake_vertex_outline_weights(mesh, is_weapon=False)
+
     out = os.path.join(OUT_DIR, f"{name}.glb")
-    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animations=True, export_nla_strips=True, export_skins=True)
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_normals=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_animations=True, export_nla_strips=True, export_skins=True)
     print(f"[OK] {name}: {b} -> {a} tris | {packed} NLA clips")
 
 
@@ -230,8 +246,12 @@ def export_mixamo_001_rig_normalized(name: str, rigged_rel: str, albedo_rel: str
             push_action_nla(arm, chosen, clip_name, loc_factor)
             packed += 1
 
+    polish_material_textures_to_anime_flats(mesh, is_character=True)
+    apply_anime_smooth_transferred_normals(mesh, smooth_iterations=12, smooth_factor=0.65, mix_factor=0.82)
+    bake_vertex_outline_weights(mesh, is_weapon=False)
+
     out = os.path.join(OUT_DIR, f"{name}.glb")
-    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animations=True, export_nla_strips=True, export_skins=True)
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_normals=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_animations=True, export_nla_strips=True, export_skins=True)
     print(f"[OK] {name} (normalized Mixamo rig): {b} -> {a} tris | {packed} NLA clips")
 
 

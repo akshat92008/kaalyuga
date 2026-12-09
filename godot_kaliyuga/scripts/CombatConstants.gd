@@ -1,14 +1,16 @@
 extends Node
 
-## Locked 60 Hz Hades Combat & Visual Spec Constants (from Unified Act I Bible)
-const MOVE_SPEED: float = 7.2
+## Locked 60 Hz Hades × Sekiro Combat & Visual Spec Constants (from Unified Act I Bible & Blueprint)
+const MOVE_SPEED: float = 7.4
+const SPRINT_SPEED: float = 9.4
 const ACCEL_FRAMES: int = 3
-const DASH_DISTANCE: float = 4.4
-const DASH_DURATION_FRAMES: int = 11
-const DASH_IFRAMES: int = 10
+const DASH_DISTANCE: float = 4.6
+const DASH_DURATION_FRAMES: int = 12
+const DASH_IFRAMES: int = 11 # 183.4 ms @ 60 Hz
 
 const PARRY_GUARD_FRAMES: int = 15
-const PERFECT_PARRY_FRAMES: int = 9 # 150ms @ 60Hz
+const PERFECT_PARRY_FRAMES: int = 10 # 166.7 ms @ 60 Hz (decays to 4f on spam)
+const PARRY_MIN_FRAMES: int = 4
 const INPUT_BUFFER_SEC: float = 0.22
 const HEAVY_CHARGE_SEC: float = 0.28
 const OVERCHARGE_RAJAS_SEC: float = 0.40
@@ -18,8 +20,8 @@ const PLAYER_HURTBOX_SCALE: float = 0.88 # 12% narrower than model
 const WEAPON_HITBOX_SCALE: float = 1.08  # +8% forgiving arc
 
 ## Camera (2.5D Hades Isometric)
-const CAMERA_PITCH_DEG: float = 40.0
-const CAMERA_FOV_DEG: float = 38.0
+const CAMERA_PITCH_DEG: float = 43.0
+const CAMERA_FOV_DEG: float = 34.0
 const CAMERA_PULLBACK_M: float = 13.5
 
 ## Aggression Token Caps (Prevents chaotic dogpiles)

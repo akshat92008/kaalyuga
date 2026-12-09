@@ -43,6 +43,8 @@ var cel_shader: Shader = preload("res://shaders/demon_slayer_cel.gdshader")
 var outline_shader: Shader = preload("res://shaders/sumi_ink_outline.gdshader")
 var _cel_mats: Array[ShaderMaterial] = []
 var _telegraph_cone_sp: Sprite3D
+var _flinch_offset: Vector3 = Vector3.ZERO
+var _flinch_tilt: float = 0.0
 
 
 func _ready() -> void:
@@ -122,7 +124,7 @@ func _setup_visuals() -> void:
 			model_path = "res://assets/models/enemy_horned_warbringer.glb"
 			scale_f = 1.22
 
-	var trait_tint := Color.WHITE
+	var trait_tint := Color(0.84, 0.78, 0.84) if archetype in ["ghoul", "charnel_ghoul"] else Color.WHITE
 	var trait_rim := Color(1.0, 0.88, 0.72)
 	if trait_id == "rakshasa_frenzy":
 		trait_tint = Color(1.12, 0.84, 0.88)
@@ -233,8 +235,14 @@ func _setup_telegraph() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if is_dead:
+	if not is_inside_tree() or is_dead:
 		return
+	if _flinch_offset.length_squared() > 0.0001 or absf(_flinch_tilt) > 0.001:
+		_flinch_offset = _flinch_offset.lerp(Vector3.ZERO, minf(1.0, delta * 18.0))
+		_flinch_tilt = lerpf(_flinch_tilt, 0.0, minf(1.0, delta * 18.0))
+		if visual_root:
+			visual_root.position = _flinch_offset
+			visual_root.rotation.x = _flinch_tilt
 	if player_ref == null or not is_instance_valid(player_ref):
 		player_ref = get_tree().get_first_node_in_group("player") as Node3D
 		if player_ref == null:
@@ -378,6 +386,8 @@ func _begin_ranged_windup() -> void:
 
 
 func _execute_strike(dist_to_player: float) -> void:
+	if not is_inside_tree() or get_parent() == null or not get_parent().is_inside_tree():
+		return
 	is_winding_up = false
 	telegraph_ring.visible = false
 	if _telegraph_cone_sp:
@@ -448,9 +458,12 @@ func apply_restraint_stun(duration: float) -> void:
 
 
 func receive_player_hit(dmg: float, posture_dmg: float, knockback: Vector3, element_id: String, is_crit: bool) -> bool:
-	if is_dead:
+	if not is_inside_tree() or is_dead:
 		return false
 	_trigger_hit_flash()
+	var kb_dir := knockback.normalized() if knockback.length_squared() > 0.01 else Vector3.BACK
+	_flinch_offset = Vector3(kb_dir.x * 0.22, 0.04, kb_dir.z * 0.22)
+	_flinch_tilt = -0.22 if is_crit else -0.14
 	var mult := 1.45 if stun_timer > 0.0 else 1.0
 	var final_dmg := dmg * mult
 	hp -= final_dmg
@@ -484,6 +497,8 @@ func receive_player_hit(dmg: float, posture_dmg: float, knockback: Vector3, elem
 
 
 func _die() -> void:
+	if is_dead:
+		return
 	is_dead = true
 	is_winding_up = false
 	telegraph_ring.visible = false
@@ -493,7 +508,8 @@ func _die() -> void:
 	if director:
 		director.release_token(self)
 	_play("death", 1.2)
-	VfxBurstFactory.spawn_element_sparks(get_parent(), global_position + Vector3(0, 1.0, 0), Color("#ff6842"), 20)
+	if is_inside_tree() and get_parent() and get_parent().is_inside_tree():
+		VfxBurstFactory.spawn_element_sparks(get_parent(), global_position + Vector3(0, 1.0, 0), Color("#ff6842"), 20)
 	emit_signal("defeated", self)
 	var tw := create_tween()
 	tw.tween_interval(0.55)
@@ -543,10 +559,10 @@ func _apply_cel(node: Node, tint: Color, rim_col: Color = Color(1.0, 0.88, 0.72)
 			cel.shader = cel_shader
 			cel.set_shader_parameter("tint_color", tint)
 			cel.set_shader_parameter("rim_color", rim_col)
-			cel.set_shader_parameter("anti_chalk", 0.0)
-			cel.set_shader_parameter("saturation_boost", 1.22)
-			cel.set_shader_parameter("brightness_lift", 1.26)
-			cel.set_shader_parameter("self_lit_strength", 0.30)
+			cel.set_shader_parameter("anti_chalk", 1.0)
+			cel.set_shader_parameter("saturation_boost", 1.24)
+			cel.set_shader_parameter("brightness_lift", 1.14)
+			cel.set_shader_parameter("self_lit_strength", 0.22)
 			cel.set_shader_parameter("shadow_tint", Color("#160d24"))
 			cel.set_shader_parameter("shadow_tint_strength", 0.52)
 			cel.set_shader_parameter("rim_strength", 0.72)

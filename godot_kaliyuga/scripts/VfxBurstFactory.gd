@@ -6,32 +6,33 @@ class_name VfxBurstFactory
 
 
 static func spawn_ring_burst(parent: Node, pos: Vector3, color: Color, max_radius: float = 3.2, duration: float = 0.28) -> void:
-	if parent == null:
+	if parent == null or not parent.is_inside_tree():
 		return
 	for ring_idx in range(2):
 		var mi := MeshInstance3D.new()
 		var torus := TorusMesh.new()
-		torus.inner_radius = 0.90 if ring_idx == 0 else 0.94
+		torus.inner_radius = 0.93 if ring_idx == 0 else 0.96
 		torus.outer_radius = 1.0
 		torus.rings = 32
-		torus.ring_segments = 8
+		torus.ring_segments = 6
 		mi.mesh = torus
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = Color(1.0, 0.98, 0.88, 0.95) if ring_idx == 1 else color
+		mat.albedo_color = Color(1.0, 0.98, 0.88, 0.44) if ring_idx == 1 else Color(color.r, color.g, color.b, 0.34)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mi.material_override = mat
 		mi.position = pos + Vector3(0, 0.14 + float(ring_idx) * 0.04, 0)
-		mi.scale = Vector3(0.35, 0.15, 0.35)
+		mi.scale = Vector3(0.35, 0.12, 0.35)
 		parent.add_child(mi)
 
-		var target_r := max_radius * (1.0 if ring_idx == 0 else 0.72)
+		var target_r := max_radius * (0.95 if ring_idx == 0 else 0.68)
+		var dur := duration * 0.85
 		var tw := mi.create_tween()
 		tw.set_parallel(true)
-		tw.tween_property(mi, "scale", Vector3(target_r, 0.06, target_r), duration).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		tw.tween_property(mat, "albedo_color:a", 0.0, duration)
+		tw.tween_property(mi, "scale", Vector3(target_r, 0.05, target_r), dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(mat, "albedo_color:a", 0.0, dur)
 		tw.chain().tween_callback(mi.queue_free)
-	spawn_flipbook_burst(parent, Vector3(pos.x, 0.09, pos.z), "res://assets/vfx/clean_shockwave_4x2.png", 4, 2, max_radius * 1.65, color, duration, true)
+	spawn_flipbook_burst(parent, Vector3(pos.x, 0.09, pos.z), "res://assets/vfx/clean_shockwave_4x2.png", 4, 2, max_radius * 1.45, color, duration * 0.9, true)
 
 
 static func spawn_flipbook_burst(parent: Node, pos: Vector3, sheet_path: String, hframes: int, vframes: int, world_size: float, tint: Color = Color.WHITE, duration: float = 0.26, horizontal_decal: bool = false) -> void:
@@ -65,28 +66,33 @@ static func spawn_flipbook_burst(parent: Node, pos: Vector3, sheet_path: String,
 
 
 static func spawn_element_sparks(parent: Node, pos: Vector3, color: Color, count: int = 16) -> void:
-	if parent == null:
+	if parent == null or not parent.is_inside_tree():
 		return
-	var particles := CPUParticles3D.new()
+	var particles := GPUParticles3D.new()
 	var quad := BoxMesh.new()
 	quad.size = Vector3(0.045, 0.045, 0.38)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
-	particles.mesh = quad
+	mat.albedo_color = color * 1.35
+	particles.draw_pass_1 = quad
 	particles.material_override = mat
+
+	var pmat := ParticleProcessMaterial.new()
+	pmat.direction = Vector3(0.0, 0.65, 0.0)
+	pmat.spread = 85.0
+	pmat.initial_velocity_min = 4.2
+	pmat.initial_velocity_max = 9.8
+	pmat.gravity = Vector3(0.0, -14.5, 0.0)
+	pmat.scale_min = 0.75
+	pmat.scale_max = 1.45
+	pmat.color = color
+	particles.process_material = pmat
+
 	particles.position = pos
-	particles.amount = count
+	particles.amount = clampi(count, 6, 36)
 	particles.one_shot = true
 	particles.explosiveness = 0.94
 	particles.lifetime = 0.36
-	particles.direction = Vector3(0, 0.6, 0)
-	particles.spread = 85.0
-	particles.initial_velocity_min = 4.0
-	particles.initial_velocity_max = 9.5
-	particles.gravity = Vector3(0, -14.0, 0)
-	particles.scale_amount_min = 0.7
-	particles.scale_amount_max = 1.4
 	parent.add_child(particles)
 	particles.emitting = true
 
@@ -95,9 +101,9 @@ static func spawn_element_sparks(parent: Node, pos: Vector3, color: Color, count
 	tw.tween_callback(particles.queue_free)
 
 	if count >= 14:
-		spawn_flipbook_burst(parent, Vector3(pos.x, maxf(pos.y, 1.15), pos.z), "res://assets/vfx/clean_damage_hit_8x1.png", 8, 1, 2.0, color, 0.24)
+		spawn_flipbook_burst(parent, Vector3(pos.x, maxf(pos.y, 1.15), pos.z), "res://assets/vfx/clean_damage_hit_8x1.png", 8, 1, 1.9, color, 0.24)
 	else:
-		spawn_flipbook_burst(parent, Vector3(pos.x, maxf(pos.y, 1.0), pos.z), "res://assets/vfx/clean_parry_sparks_4x2.png", 4, 2, 1.75, color, 0.22)
+		spawn_flipbook_burst(parent, Vector3(pos.x, maxf(pos.y, 1.0), pos.z), "res://assets/vfx/clean_parry_sparks_4x2.png", 4, 2, 1.65, color, 0.22)
 
 
 static func spawn_dash_afterimage(parent: Node, pos: Vector3, yaw: float, color: Color) -> void:
@@ -135,7 +141,7 @@ static func spawn_pillar_spire(parent: Node, pos: Vector3, color: Color) -> void
 	spire.mesh = cyl
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(color.r, color.g, color.b, 0.78)
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.42)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	spire.material_override = mat
 	spire.position = pos + Vector3(0, 0.9, 0)

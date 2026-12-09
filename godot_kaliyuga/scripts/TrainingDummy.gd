@@ -50,9 +50,9 @@ func _apply_bronze_cel(node: Node) -> void:
 			var cel := ShaderMaterial.new()
 			cel.shader = cel_shader
 			cel.set_shader_parameter("role_palette", 4.0)
-			cel.set_shader_parameter("self_lit_strength", 0.30)
-			cel.set_shader_parameter("tint_color", Color("#e5a858"))
-			cel.set_shader_parameter("shadow_tint", Color("#241548"))
+			cel.set_shader_parameter("self_lit_strength", 0.24)
+			cel.set_shader_parameter("tint_color", Color(1.0, 0.96, 0.90))
+			cel.set_shader_parameter("shadow_tint", Color("#261844"))
 			cel.set_shader_parameter("rim_color", Color("#ffd86b"))
 			if orig is StandardMaterial3D and orig.albedo_texture:
 				cel.set_shader_parameter("albedo_tex", orig.albedo_texture)

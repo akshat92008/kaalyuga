@@ -23,6 +23,8 @@ var _animated_flames: Array[Sprite3D] = []
 var _flame_clock: float = 0.0
 var _bg_offset_m := Vector2(0.0, -0.35)
 var camera_trauma: float = 0.0
+var _cam_spring_offset: Vector2 = Vector2.ZERO
+var _cam_zoom_punch: float = 0.0
 var _hit_stop_until_usec: int = 0
 
 var room_content_root: Node3D
@@ -42,8 +44,8 @@ var _next_entry_bonus := { "nw": "boon", "ne": "amrita" }
 var _pending_entry_bonus: String = "boon"
 var _arena_bounds: float = 8.4
 
-# Per-chamber painted backdrop vertical alignment & closer heroic Hades framing
-const CAMERA_ORTHO_SIZE := 15.6
+# Per-chamber painted backdrop vertical alignment & closer heroic Hades framing (14-17% viewport Rudra)
+const CAMERA_ORTHO_SIZE := 13.0
 const BACKDROP_OVERSCAN := 1.28
 
 
@@ -78,6 +80,7 @@ func _ready() -> void:
 	rudra = RudraPlayer.new()
 	add_child(rudra)
 	rudra.hit_stop_requested.connect(_trigger_hit_stop)
+	rudra.directional_camera_impulse.connect(_on_directional_camera_impulse)
 	rudra.slash_fx_triggered.connect(_on_slash_fx_triggered)
 	rudra.interact_requested.connect(_handle_interact)
 	rudra.combat_callout.connect(func(txt, col): hud.show_callout(txt, col))
@@ -208,10 +211,10 @@ func _run_qa_capture_sequence() -> void:
 	await get_tree().create_timer(0.60).timeout
 	fps_samples.append(Engine.get_frames_per_second())
 	get_viewport().get_texture().get_image().save_png(out_dir + "/godot_ds_hub.png")
-	cam.size = 8.4
-	cam_pivot.global_position = Vector3(-1.4, 0.45, 0.4)
+	cam.size = 5.4
+	cam_pivot.global_position = Vector3(-1.8, 0.65, 0.75)
 	_sync_backdrop_transform()
-	await get_tree().create_timer(0.12).timeout
+	await get_tree().create_timer(0.14).timeout
 	get_viewport().get_texture().get_image().save_png(out_dir + "/godot_ds_closeup_cel.png")
 	cam.size = CAMERA_ORTHO_SIZE
 	_sync_backdrop_transform()
@@ -312,6 +315,10 @@ func _run_qa_capture_sequence() -> void:
 	hud.close_modal()
 	get_tree().paused = false
 	Engine.time_scale = 1.0
+	_hit_stop_until_usec = 0
+	if rudra.weapon_ribbon:
+		rudra.weapon_ribbon.set_hitstop_frozen(false)
+	rudra.global_position = Vector3(-3.0, 0.1, 0.4)
 	await get_tree().process_frame
 	var dropped_transitions := 0
 	var hit_stop_stuck := 0
@@ -339,7 +346,7 @@ func _run_qa_capture_sequence() -> void:
 				stress_fps.append(Engine.get_frames_per_second())
 		# Verify transient hit-stop never locks Engine.time_scale
 		_trigger_hit_stop(0.055, 0.35)
-		await get_tree().create_timer(0.095, true, false, true).timeout
+		await get_tree().create_timer(0.11, true, false, true).timeout
 		await get_tree().process_frame
 		_sync_hit_stop()
 		if Engine.time_scale < 0.99:
@@ -375,6 +382,8 @@ func _on_modal_toggled(is_open: bool) -> void:
 	if is_open:
 		_hit_stop_until_usec = 0
 		Engine.time_scale = 1.0
+		if rudra and rudra.weapon_ribbon:
+			rudra.weapon_ribbon.set_hitstop_frozen(false)
 	get_tree().paused = is_open
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -383,6 +392,8 @@ func _sync_hit_stop() -> void:
 	if _hit_stop_until_usec > 0 and Time.get_ticks_usec() >= _hit_stop_until_usec:
 		_hit_stop_until_usec = 0
 		Engine.time_scale = 1.0
+		if rudra and rudra.weapon_ribbon:
+			rudra.weapon_ribbon.set_hitstop_frozen(false)
 
 
 func _physics_process(_delta: float) -> void:
@@ -438,28 +449,38 @@ func _process(delta: float) -> void:
 func _update_hades_camera(delta: float) -> void:
 	if cam_pivot == null or rudra == null:
 		return
-	# Hades-style soft clamped pan: keeps Rudra framed without exposing painted canvas borders
-	var raw_target: Vector3 = rudra.global_position * 0.24 + rudra.facing_dir * 0.55
+	var raw_target: Vector3 = rudra.global_position * 0.26 + rudra.facing_dir * 0.55
 	var target := Vector3(clampf(raw_target.x, -1.75, 1.75), 0.55, clampf(raw_target.z, -1.75, 1.75))
 	cam_pivot.global_position = cam_pivot.global_position.lerp(target, clampf(delta * 6.5, 0.0, 1.0))
 
+	# Directional spring impulse + Sakuga micro-zoom punch (replaces noisy random jitter)
+	var real_dt := delta / maxf(0.05, Engine.time_scale)
+	_cam_spring_offset = _cam_spring_offset.lerp(Vector2.ZERO, clampf(real_dt * 18.0, 0.0, 1.0))
+	_cam_zoom_punch = lerpf(_cam_zoom_punch, 0.0, clampf(real_dt * 14.0, 0.0, 1.0))
+	cam.size = CAMERA_ORTHO_SIZE * (1.0 - _cam_zoom_punch)
 	if camera_trauma > 0.0:
-		camera_trauma = maxf(0.0, camera_trauma - delta * 2.8)
-		var shake := camera_trauma * camera_trauma * 0.36
-		cam.h_offset = randf_range(-shake, shake)
-		cam.v_offset = randf_range(-shake, shake)
-	else:
-		cam.h_offset = 0.0
-		cam.v_offset = 0.0
+		camera_trauma = maxf(0.0, camera_trauma - real_dt * 3.2)
+	cam.h_offset = _cam_spring_offset.x
+	cam.v_offset = _cam_spring_offset.y
 
 	_sync_backdrop_transform()
 
 
+func _on_directional_camera_impulse(world_dir: Vector3, strength: float, zoom_punch: float) -> void:
+	if cam == null:
+		return
+	var screen_dir := (cam.global_basis.inverse() * world_dir)
+	_cam_spring_offset = Vector2(screen_dir.x, screen_dir.y).normalized() * strength if Vector2(screen_dir.x, screen_dir.y).length_squared() > 0.001 else Vector2(0.0, -strength)
+	_cam_zoom_punch = clampf(maxf(_cam_zoom_punch, zoom_punch), 0.0, 0.06)
+
+
 func _trigger_hit_stop(duration_sec: float, trauma: float) -> void:
 	camera_trauma = minf(0.85, camera_trauma + trauma)
-	var wall_usec := int(clampf(duration_sec, 0.025, 0.12) * 1_000_000.0)
+	var wall_usec := int(clampf(duration_sec, 0.025, 0.16) * 1_000_000.0)
 	_hit_stop_until_usec = maxi(_hit_stop_until_usec, Time.get_ticks_usec() + wall_usec)
-	Engine.time_scale = 0.08
+	Engine.time_scale = 0.06
+	if rudra and rudra.weapon_ribbon:
+		rudra.weapon_ribbon.set_hitstop_frozen(true)
 
 
 func _on_slash_fx_triggered(world_pos: Vector3, color: Color, intensity: float, bw_impact: bool) -> void:
@@ -638,7 +659,7 @@ func _build_arena_collision_and_gates(room_idx: int) -> void:
 		var orbs_tex := AssetCache.get_tex("res://assets/vfx/painted_orbs_2x2.png")
 		for idx in range(2):
 			var g_pos := _nw_gate_pos if idx == 0 else _ne_gate_pos
-			var seal_ring := _make_ground_ring(g_pos, Color(0.95, 0.24, 0.30, 0.42), 0.72, 0.86)
+			var seal_ring := _make_ground_ring(g_pos, Color(0.72, 0.54, 0.27, 0.18), 0.72, 0.80)
 			room_content_root.add_child(seal_ring)
 			_gate_chain_nodes.append(seal_ring)
 
@@ -687,7 +708,7 @@ func _spawn_living_atmosphere(room_idx: int) -> void:
 			petal_col = Color("#ff6b8b")
 			flame_tint = Color("#ff3848")
 
-	var amb := CPUParticles3D.new()
+	var amb := GPUParticles3D.new()
 	var pmesh := SphereMesh.new()
 	pmesh.radius = 0.055
 	pmesh.height = 0.11
@@ -696,41 +717,47 @@ func _spawn_living_atmosphere(room_idx: int) -> void:
 	var pmat := StandardMaterial3D.new()
 	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pmat.albedo_color = ember_col * 1.45
-	amb.mesh = pmesh
+	amb.draw_pass_1 = pmesh
 	amb.material_override = pmat
+	var amb_proc := ParticleProcessMaterial.new()
+	amb_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	amb_proc.emission_box_extents = Vector3(9.5, 0.4, 9.5)
+	amb_proc.direction = Vector3(-0.22, 1.0, -0.18)
+	amb_proc.spread = 28.0
+	amb_proc.initial_velocity_min = 0.85
+	amb_proc.initial_velocity_max = 1.95
+	amb_proc.gravity = Vector3(0.0, 0.35, 0.0)
+	amb_proc.color = ember_col
+	amb.process_material = amb_proc
 	amb.position = Vector3(0, 0.4, 0)
 	amb.amount = 48
 	amb.lifetime = 3.0
-	amb.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	amb.emission_box_extents = Vector3(9.5, 0.4, 9.5)
-	amb.direction = Vector3(-0.22, 1.0, -0.18)
-	amb.spread = 28.0
-	amb.initial_velocity_min = 0.85
-	amb.initial_velocity_max = 1.95
-	amb.gravity = Vector3(0.0, 0.35, 0.0)
 	room_content_root.add_child(amb)
 
-	# 2. Floating Drifting Wisteria / Flame Petals Across Viewport
-	var petals := CPUParticles3D.new()
+	# 2. Floating Drifting Wisteria / Flame Petals Across Viewport (GPU accelerated)
+	var petals := GPUParticles3D.new()
 	var qm := BoxMesh.new()
 	qm.size = Vector3(0.14, 0.025, 0.09)
 	var qmat := StandardMaterial3D.new()
 	qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	qmat.albedo_color = petal_col * 1.28
-	petals.mesh = qm
+	petals.draw_pass_1 = qm
 	petals.material_override = qmat
+	var pet_proc := ParticleProcessMaterial.new()
+	pet_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pet_proc.emission_box_extents = Vector3(9.5, 1.2, 9.5)
+	pet_proc.direction = Vector3(-0.85, -0.25, -0.45)
+	pet_proc.spread = 35.0
+	pet_proc.initial_velocity_min = 1.4
+	pet_proc.initial_velocity_max = 2.6
+	pet_proc.angular_velocity_min = -180.0
+	pet_proc.angular_velocity_max = 180.0
+	pet_proc.gravity = Vector3(0.0, -0.35, 0.0)
+	pet_proc.color = petal_col
+	petals.process_material = pet_proc
 	petals.position = Vector3(0, 3.6, 0)
 	petals.amount = 26
 	petals.lifetime = 4.2
-	petals.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	petals.emission_box_extents = Vector3(9.5, 1.2, 9.5)
-	petals.direction = Vector3(-0.85, -0.25, -0.45)
-	petals.spread = 35.0
-	petals.initial_velocity_min = 1.4
-	petals.initial_velocity_max = 2.6
-	petals.angular_velocity_min = -180.0
-	petals.angular_velocity_max = 180.0
-	petals.gravity = Vector3(0.0, -0.35, 0.0)
 	room_content_root.add_child(petals)
 
 	# 3. Grounded Corner Flame Braziers (ember ring pedestal + dark stone base + flickering plume)
@@ -751,7 +778,6 @@ func _spawn_living_atmosphere(room_idx: int) -> void:
 			bowl.material_override = bmat
 			bowl.position = cpos + Vector3(0.0, 0.21, 0.0)
 			room_content_root.add_child(bowl)
-			room_content_root.add_child(_make_ground_ring(cpos, Color(flame_tint.r, flame_tint.g, flame_tint.b, 0.72), 0.42, 0.56))
 
 			var fsp := Sprite3D.new()
 			fsp.texture = flame_tex
@@ -864,11 +890,8 @@ func _add_beacon(pos: Vector3, col: Color, prompt: String, cb: Callable, orb_fra
 	holder.position = pos
 	room_content_root.add_child(holder)
 
-	var ring := _make_ground_ring(Vector3.ZERO, Color(col.r, col.g, col.b, 0.78), 0.65, 0.80)
-	holder.add_child(ring)
-
 	if orb_frame >= 0:
-		holder.add_child(AssetCache.create_contact_shadow(1.2))
+		holder.add_child(AssetCache.create_contact_shadow(1.05))
 		var orbs_tex := AssetCache.get_tex("res://assets/vfx/painted_orbs_2x2.png")
 		if orbs_tex:
 			var sp := Sprite3D.new()

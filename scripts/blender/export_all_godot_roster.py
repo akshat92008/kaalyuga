@@ -14,6 +14,14 @@ import shutil
 import bpy
 import mathutils
 
+sys.path.insert(0, os.path.dirname(__file__))
+from anime_mesh_polish import (
+    polish_material_textures_to_anime_flats,
+    apply_anime_smooth_transferred_normals,
+    bake_vertex_outline_weights,
+    ensure_weapon_blade_sockets,
+)
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 OUT_DIR = os.path.join(ROOT, "godot_kaliyuga", "assets", "models")
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -263,10 +271,17 @@ def bind_and_export_character(
         if act.name not in kept_actions:
             bpy.data.actions.remove(act)
 
+    polish_material_textures_to_anime_flats(target_mesh, is_character=True)
+    apply_anime_smooth_transferred_normals(target_mesh, smooth_iterations=12, smooth_factor=0.65, mix_factor=0.82)
+    bake_vertex_outline_weights(target_mesh, is_weapon=False)
+
     out_glb = os.path.join(OUT_DIR, f"{out_name}.glb")
     bpy.ops.export_scene.gltf(
         filepath=out_glb,
         export_format="GLB",
+        export_normals=True,
+        export_vertex_color="ACTIVE",
+        export_all_vertex_colors=False,
         export_animations=True,
         export_nla_strips=True,
         export_skins=True,
@@ -304,8 +319,20 @@ def export_static_weapon(out_name: str, fbx_path: str, albedo_png: str, target_t
     mesh.scale = (s, s, s)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
+    polish_material_textures_to_anime_flats(mesh, is_character=False)
+    apply_anime_smooth_transferred_normals(mesh, smooth_iterations=5, smooth_factor=0.45, mix_factor=0.55)
+    bake_vertex_outline_weights(mesh, is_weapon=True)
+    ensure_weapon_blade_sockets(mesh, out_name)
+
     out_glb = os.path.join(OUT_DIR, f"{out_name}.glb")
-    bpy.ops.export_scene.gltf(filepath=out_glb, export_format="GLB", export_animations=False)
+    bpy.ops.export_scene.gltf(
+        filepath=out_glb,
+        export_format="GLB",
+        export_normals=True,
+        export_vertex_color="ACTIVE",
+        export_all_vertex_colors=False,
+        export_animations=False,
+    )
     print(f"[OK WEAPON] {out_name}.glb: {b} -> {a} tris")
 
 
