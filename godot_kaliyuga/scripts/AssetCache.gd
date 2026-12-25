@@ -10,7 +10,7 @@ var _shadow_mat: StandardMaterial3D
 
 
 func _ready() -> void:
-	if ProjectSettings.get_setting("application/run/main_scene") == "res://sanctum/Sanctum.tscn":
+	if ProjectSettings.get_setting("application/run/main_scene") in ["res://sanctum/Sanctum.tscn", "res://bell/Sanctum.tscn"]:
 		return
 	_shadow_mesh = PlaneMesh.new()
 	_shadow_mesh.size = Vector2(1.0, 1.0)

@@ -41,7 +41,7 @@ var boons_data: Dictionary = {}
 
 
 func _ready() -> void:
-	if ProjectSettings.get_setting("application/run/main_scene") == "res://sanctum/Sanctum.tscn":
+	if ProjectSettings.get_setting("application/run/main_scene") in ["res://sanctum/Sanctum.tscn", "res://bell/Sanctum.tscn"]:
 		return
 	story_data = _load_json("res://data/story_v7.json")
 	hub_data = _load_json("res://data/hub_v7.json")
