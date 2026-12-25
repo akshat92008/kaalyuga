@@ -214,6 +214,8 @@ var modifiers: Dictionary = {}
 
 
 func _ready() -> void:
+	if ProjectSettings.get_setting("application/run/main_scene") == "res://sanctum/Sanctum.tscn":
+		return
 	_ensure_audio_buses()
 	load_progress()
 	apply_audio_settings()
