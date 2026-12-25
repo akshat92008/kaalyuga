@@ -40,7 +40,7 @@ var callout=""
 var test_fast=false
 var capture_cycle=0
 var clock_start=0
-var bench=[]
+var benches=[[],[],[],[],[]]
 var records=[]
 var chapter_clock=0.
 var sample_clock=0.
@@ -121,7 +121,7 @@ func _ready():
 	record=FileAccess.file_exists("res://bell/preview.flag") or "--record" in OS.get_cmdline_user_args()
 	test_fast=FileAccess.file_exists("res://bell/preview.flag")
 	if test_fast:
-		Engine.time_scale=4.
+		qa_rate(4)
 		Engine.max_physics_steps_per_frame=20
 	if DisplayServer.get_name()!="headless":
 		voices=DisplayServer.tts_get_voices_for_language("en")
@@ -529,7 +529,7 @@ func begin(cp):
 	heat=1.
 	sage.position=Vector3(2.1,0,1.6)
 	sage.face=sage.position.direction_to(hero.position)
-	sage.visible=room!=1
+	sage.visible=true
 	if room==3:
 		boss=spawn(3,Vector3(0,0,-3.6))
 		foes.append(boss)
@@ -546,6 +546,7 @@ func film(id):
 	line=-1
 	queue=""
 	buffer=0.
+	hero.flash=0.
 	hero.enter("free",0.,"idle")
 	hero.anim.speed_scale=1.
 	hero.drift=Vector3.ZERO
@@ -569,6 +570,7 @@ func film(id):
 		boss.enter("free",0.,"idle")
 		boss.position=Vector3(0,0,-2.8)
 		boss.face=Vector3.BACK
+		boss.flash=0.
 		boss.posture=0.
 		boss.drift=Vector3.ZERO
 		boss.cooldown=1.
@@ -581,6 +583,8 @@ func film(id):
 func next_line():
 	line+=1
 	shot_time=0.
+	if voice_on:DisplayServer.tts_stop()
+	hero.weapon.visible=true
 	if line>=ScriptBook.SCENES[scene].size():
 		music.duck=false
 		hero.inv=1.15
@@ -605,6 +609,8 @@ func next_line():
 				finish_at=elapsed
 		return
 	shot=ScriptBook.SCENES[scene][line]
+	# Exclude foreground geometry for isolated portrait inserts.
+	hero.weapon.visible=shot[0] not in ["face","relic"] and not (shot[0]=="shoulder" and room!=3)
 	if voice_on:speak()
 	match shot[4]:
 		"bell":sound.cue("bell")
@@ -919,11 +925,11 @@ func camera(dt):
 				target=goal+Vector3.UP*.89
 				origin=target+Vector3(-1.45,1.15,2.6-f*.44)
 			"vista":
-				target=Vector3(0,2.,-4.)
+				target=Vector3(0,1.18,-1.85)
 				origin=Vector3(-6.+f*3.,9.-f*2.,12.)
 			"face":
 				target=other+Vector3.UP*1.37
-				origin=target-gaze*(3.1-.36*f)+side*.98+Vector3.UP*.27
+				origin=target-gaze*(2.38-.26*f)+side*1.26+Vector3.UP*.27
 			"reverse":
 				target=lead+Vector3.UP*1.53
 				origin=target+hero.face*(3.5-f*.41)+hero.face.cross(Vector3.UP)*1.4+Vector3.UP*.12
@@ -941,6 +947,7 @@ func camera(dt):
 				var look=antagonist if room==3 else other
 				var axis=lead.direction_to(look)
 				target=look+Vector3.UP*(1.86 if room==3 else 1.35)
+				if room!=3:target+=axis.cross(Vector3.UP)*.25
 				origin=lead-axis*1.16+axis.cross(Vector3.UP)*.76+Vector3.UP*1.91
 				fov=53.
 			_:
@@ -1045,24 +1052,31 @@ func measure():
 		if frames.size()>0 and DisplayServer.get_name()!="headless":print("frame ms median ",frames[int(frames.size()*.5)]," p95 ",frames[int(frames.size()*.95)])
 		get_tree().quit(0 if result=="THE LAST BELL" else 1)
 
+func qa_rate(factor:int):
+	Engine.physics_ticks_per_second=60*factor
+	Engine.time_scale=float(factor)
+
 func capture():
 	var stamp=Time.get_ticks_usec()
-	if test_fast and state=="fight" and room==0 and wave==0 and bench.size()<520:
-		Engine.time_scale=1.
+	var section=room+phase-1
+	var bench=benches[section]
+	if test_fast and state=="fight" and section in [0,3,4] and bench.size()<520:
+		if bench.is_empty():qa_rate(1)
 		bench.append(stamp)
 		if bench.size()==520:
-			var f=FileAccess.open("user://bench.json",FileAccess.WRITE)
+			var f=FileAccess.open("user://bench%d.json"%section,FileAccess.WRITE)
 			f.store_string(JSON.stringify(bench))
 			f.close()
-			Engine.time_scale=4.
+			qa_rate(4)
+		return
 	if test_fast and room==3 and phase==1 and state=="fight" and frame_num<180:
-		Engine.time_scale=1.
+		qa_rate(1)
 		if stamp-last_qa>46000:
 			last_qa=stamp
 			frame_num+=1
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_jpg("user://play%04d.jpg"%frame_num,.9)
-			if frame_num>=180:Engine.time_scale=4.
+			if frame_num>=180:qa_rate(4)
 			return
 	var id=""
 	if state=="ritual":id="bell"+str(index)

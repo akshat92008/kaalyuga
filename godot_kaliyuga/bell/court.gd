@@ -237,6 +237,17 @@ func _process(dt):
 		fog[i][0].position=fog[i][1]+Vector3.RIGHT*sin(clock*.24+i)*1.9
 
 func dress():
+	# The far bank is visible in reverse angles above the waterline.
+	for i in range(-9,10):
+		var far=Vector3(i*3.4,-.85,19.+cos(i*.91)*2.)
+		var high=4.3+2.1*cos(i*.84)
+		part(far+Vector3.UP*high*.5,Vector3(2.55,high,3.2),BASALT,8)
+		for tier in 5:
+			var span=3.12-.52*tier
+			part(far+Vector3.UP*(high+tier*.56),Vector3(span,.57,span),DARK,8)
+		part(far+Vector3.UP*(high+3.),Vector3(.2,1.7,.2),BRASS,6)
+		if i%2==0:veil(self,far+Vector3(0,high-.4,-1.62),Vector2(.96,1.66),2)
+
 	var lake=MeshInstance3D.new()
 	lake.mesh=PlaneMesh.new()
 	lake.scale=Vector3(33,1,32)
@@ -306,6 +317,13 @@ func dress():
 			part(p+Vector3.UP*.42,Vector3(1.22,.14,1.22),BRASS,8)
 			part(p+Vector3.UP*.91,Vector3(.83,.96,.41),SAND if chapter==2 else DARK,8)
 			for j in markers.size():part(p+Vector3(0,.74+j*.23,.21),Vector3(.56,.073,.08),BRASS)
+			if chapter==2:
+				for side in [-1,1]:
+					for j in 8:
+						var width=.24+.17*sin(j*4.+markers.size())
+						part(p+Vector3(.04*side,.59+j*.087,side*.212),Vector3(width,.026,.022),BRASS)
+					for j in 3:
+						part(p+Vector3((j-1)*.18,1.32,side*.212),Vector3(.088,.088,.018),BRASS,0,Vector3(0,0,.785))
 			var rune=OmniLight3D.new()
 			rune.position=p+Vector3.UP*1.68
 			rune.light_color=Color("fc7028" if chapter==1 else "5be0ec")

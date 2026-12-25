@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Kaliyuga - The Last Bell"
-config/description="FZ Studios | Sun Court combat prototype"
+config/description="FZ Studios | The Last Bell"
 run/main_scene="res://bell/Sanctum.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
