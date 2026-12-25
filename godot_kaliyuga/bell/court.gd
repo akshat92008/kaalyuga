@@ -144,6 +144,11 @@ func _ready():
 	key_light=sun
 	sun.light_color=Color(["97cfea","ffe1be","b6d3cb","e2b6ce"][chapter])
 	e.background_color=Color(["0a1922","150e1a","0c1c1e","180a19"][chapter])
+	e.glow_enabled=true
+	e.glow_intensity=.56
+	e.glow_strength=1.
+	e.glow_hdr_threshold=1.12
+	e.glow_bloom=0.
 	e.fog_enabled=true
 	e.fog_density=.009
 	e.fog_light_color=e.background_color.lightened(.14)

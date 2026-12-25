@@ -75,6 +75,9 @@ const RIGHT=Vector3(.94,0,-.342)
 const DOWN=Vector3(.342,0,.94)
 var court=preload("court.gd").new()
 var sound=preload("sound.gd").new()
+var strokes=preload("brush.gd").new()
+var drama=1.
+var grade=ShaderMaterial.new()
 var trail=preload("trail.gd").new()
 var hud=preload("hud.gd").new()
 var cam=Camera3D.new()
@@ -128,6 +131,7 @@ func _ready():
 	add_child(court)
 	add_child(sound)
 	add_child(trail)
+	add_child(strokes)
 	add_child(cam)
 	add_child(flare)
 	flare.light_color=Color("ff822c")
@@ -141,6 +145,12 @@ func _ready():
 	hero.face=-DOWN
 	hero.pose(.01)
 	hero.play("idle")
+	var filter=ColorRect.new()
+	filter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	filter.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	filter.material=grade
+	grade.shader=preload("grade.gdshader")
+	add_child(filter)
 	hud.game=self
 	add_child(hud)
 	var mm=MultiMesh.new()
@@ -336,10 +346,13 @@ func blade():
 	var heavy=h.mode!="light"
 	var delta=h.age-strike_at
 	if delta>=-.112 and delta<.128:
-		trail.sweep(b.lerp(t,-.22),t,1. if heavy else .15)
+		trail.sweep(b.lerp(t,-.74),t.lerp(b,-.53),1. if heavy else .15)
 		flare.position=t
+		flare.light_color=Color("ff822c")
 		flare.light_energy=maxf(flare.light_energy,3.6 if heavy else 1.45)
-	elif delta>=.128:trail.clear()
+	elif delta>=.128:
+		trail.mat.set_shader_parameter("fade",1.-smoothstep(.128,.23,delta))
+		if delta>.23:trail.clear()
 	if delta>=-.062 and delta<=.09:
 		for a in foes+court.urns:
 			if a in h.hits:continue
@@ -386,6 +399,7 @@ func harm(a,dmg,poise,heavy):
 			a.life=1.
 			return
 	a.life-=dmg
+	a.reaction=-.087 if heavy else -.045
 	a.flash=.095
 	a.drift=hero.face*(1. if a.role==3 else (4. if heavy else 1.9))
 	if a.life<=0:
@@ -483,13 +497,15 @@ func incoming(a):
 	if hero.life<=0:result="RUDRA FALLS"
 
 func impact(p,dir,heavy,key):
-	freeze=.085 if heavy else .048
+	freeze=.115 if hero.mode=="execute" else (.085 if heavy else .048)
+	if hero.mode!="fire":strokes.mark(p,dir,key,1.53 if heavy else 1.14)
 	kick=dir*(.22 if heavy else .105)
 	sound.cue(key,.82 if heavy and key!="guard" else 1.)
 	if heavy:sound.cue("drum",.8)
 	burst(p,dir,Color("81faff" if key=="guard" else "ffc450"),24 if heavy else 12)
 	flare.position=p
-	flare.light_energy=5. if heavy else 2.4
+	flare.light_color=Color("53dcff" if key=="guard" and hero.mode!="fire" else "ff923c")
+	flare.light_energy=6. if heavy else 3.
 
 func burst(p,dir,col,n):
 	for i in n:
@@ -610,11 +626,11 @@ func next_line():
 		return
 	shot=ScriptBook.SCENES[scene][line]
 	# Exclude foreground geometry for isolated portrait inserts.
-	hero.weapon.visible=shot[0] not in ["face","relic"] and not (shot[0]=="shoulder" and room!=3)
+	hero.weapon.visible=shot[0] not in ["face","relic","low","boss"] and not (shot[0]=="shoulder" and room!=3)
 	if voice_on:speak()
 	match shot[4]:
 		"bell":sound.cue("bell")
-		"turn":hero.play("block",.79,0.,true)
+		"turn":hero.play("idle",.86,.15,true)
 		"cast","gift":sage.play("cast",.59,0.,true)
 		"look":sage.play("walk",.54,0.,true)
 		"dark":sound.cue("drum",.43)
@@ -630,7 +646,8 @@ func next_line():
 		heat=1.
 		burst(sage.position+Vector3.UP,hero.face,Color("64f4ff"),25)
 		sound.cue("guard",.58)
-	if shot[4]!="look":sage.play("cast" if shot[4] in ["cast","gift"] else "idle",.61)
+	if shot[4]=="gift":sage.play("cast",.7)
+	else:sage.play("walk" if shot[4] in ["look","cast"] else "idle",.38)
 	if shot[4]!="turn":hero.play("idle")
 	if scene=="mercy" and line>=2:boss.anim.speed_scale=0.
 
@@ -754,6 +771,7 @@ func bleed(a):
 	p.x=clampf(p.x,-7.,7.)
 	p.z=clampf(p.z,-5.6,5.6)
 	pool.append([symbol(p,1.08,Color("ff1635")),1.85])
+	strokes.mark(p,hero.face,"pool",.72)
 	souls+=1
 	sound.cue("dust",.52)
 	if souls<=2:say("Blood is stirring   •   Q near the wound or deflect",2.4)
@@ -773,6 +791,7 @@ func cleanse(p,r):
 			seals+=1
 
 func fire():
+	strokes.mark(hero.position,hero.face,"fire",3.1)
 	flame_casts+=1
 	cleanse(hero.position,5.25)
 	for a in foes.duplicate():
@@ -834,6 +853,15 @@ func hazards(dt):
 
 func _physics_process(dt):
 	if stopped or result!="":return
+	drama=move_toward(drama,1. if state=="film" else 0.,dt*2.)
+	grade.set_shader_parameter("drama",drama)
+	hero.portrait=drama
+	sage.portrait=drama
+	hero.charge=power if hero.mode=="charge" else 0.
+	if is_instance_valid(boss):
+		boss.portrait=drama
+		boss.rage=1. if phase==2 else 0.
+	strokes.advance(dt*.38 if freeze>0 else dt)
 	elapsed+=dt
 	if freeze>0:
 		freeze-=dt
@@ -844,6 +872,16 @@ func _physics_process(dt):
 	curtain.color.a=move_toward(curtain.color.a,0.,dt*1.8)
 	if state=="film":
 		shot_time+=dt
+		hero.nod=.05*sin(shot_time*4.) if shot[1]=="RUDRA" else 0.
+		sage.nod=.065*sin(shot_time*3.) if shot[1]=="SAVITRI" else 0.
+		if is_instance_valid(boss):
+			if scene=="red" and line==0:
+				boss.rage=smoothstep(.35,3.4,shot_time)
+				if shot_time>=2. and shot_time-dt<2.:
+					strokes.mark(boss.position,boss.face,"wrath",2.95)
+					sound.cue("drum",.44)
+					burst(boss.position+Vector3.UP,boss.face,Color("ff163c"),43)
+			if scene=="mercy":boss.rage=1.-smoothstep(0.,4.,shot_time) if line==0 else 0.
 		hero.pose(dt)
 		sage.pose(dt)
 		if is_instance_valid(boss):boss.pose(dt)

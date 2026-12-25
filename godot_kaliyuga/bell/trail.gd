@@ -13,9 +13,10 @@ func clear():
 
 func sweep(a,b,hot):
 	line.append([a,b])
-	if line.size()>10:line.pop_front()
+	if line.size()>14:line.pop_front()
 	mesh.clear_surfaces()
 	if line.size()<2:return
+	mat.set_shader_parameter("fade",1.)
 	mat.set_shader_parameter("heat",hot)
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in line.size()-1:
